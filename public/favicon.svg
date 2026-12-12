@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff4655"/>
+      <stop offset="55%" stop-color="#991b1b"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </linearGradient>
+    <linearGradient id="wolf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+  </defs>
+  <!-- Shield / Rounded Badge -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#ff4655" stroke-width="2.5"/>
+  <!-- Stylized Geometric Esports Wolf Head -->
+  <path d="M16 14 L25 22 L32 19 L39 22 L48 14 L46 31 L50 38 L41 43 L32 53 L23 43 L14 38 L18 31 Z" fill="url(#wolf)"/>
+  <!-- Inner Facial Cutouts -->
+  <path d="M21 28 L29 31 L23 34 Z" fill="#090d16"/>
+  <path d="M43 28 L35 31 L41 34 Z" fill="#090d16"/>
+  <!-- Glowing Red Eyes -->
+  <path d="M22.5 29.5 L27.5 31.2 L24 32.5 Z" fill="#ff4655"/>
+  <path d="M41.5 29.5 L36.5 31.2 L40 32.5 Z" fill="#ff4655"/>
+  <!-- Nose / Snout Accent -->
+  <path d="M28 42 L32 45.5 L36 42 L32 48.5 Z" fill="#090d16"/>
+</svg>

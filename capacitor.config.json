@@ -1,0 +1,17 @@
+{
+  "appId": "com.bozkurtgg.app",
+  "appName": "BOZKURT.GG",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#07090e",
+      "showSpinner": false
+    }
+  }
+}

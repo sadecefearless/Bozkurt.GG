@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Secrets & Environment Variables (NEVER commit to GitHub!)
+.env
+.env.local
+.env.*.local
+
+# Build & Installer Outputs (Upload .exe files to GitHub Releases instead)
+dist/
+release/
+.vite/
+
+# Private Local Admin Desktop App (Web admin is in public/bozkurt-yonetim.html)
+admin-app/
+
+# Mobile Native Build Caches
+android/.gradle/
+android/app/build/
+android/build/
+ios/App/Pods/
+ios/App/build/
+
+# Logs & OS Files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

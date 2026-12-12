@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BOZKURT.GG</string>
+    <string name="title_activity_main">BOZKURT.GG</string>
+    <string name="package_name">com.bozkurtgg.app</string>
+    <string name="custom_url_scheme">com.bozkurtgg.app</string>
+</resources>

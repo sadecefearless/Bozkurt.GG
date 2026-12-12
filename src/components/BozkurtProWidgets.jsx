@@ -1,0 +1,1289 @@
+import React, { useState, useEffect } from 'react';
+import {
+  TrendingUp,
+  Users,
+  Swords,
+  Tv,
+  X,
+  Search,
+  Copy,
+  Check,
+  Crown,
+  ArrowUpRight,
+  ArrowDownRight,
+  Shield,
+  Flame,
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  Trophy,
+  Radar,
+  RefreshCw,
+  Globe,
+  Download,
+  Bell,
+  Send,
+  Image as ImageIcon
+} from 'lucide-react';
+import { getValorantPlayer, getValorantLeaderboard } from '../services/api';
+
+// 1. REAL LIVE MMR / RR (KP) HISTORY CHART
+export function MmrHistoryChartCard({ mmrHistory }) {
+  if (!Array.isArray(mmrHistory) || mmrHistory.length === 0) return null;
+
+  const chrono = [...mmrHistory].reverse(); // oldest -> newest
+  const elos = chrono.map((h) => h.elo || 0);
+  const minElo = Math.min(...elos) - 15;
+  const maxElo = Math.max(...elos) + 15;
+  const range = Math.max(maxElo - minElo, 30);
+
+  const width = 560;
+  const height = 110;
+  const pts = chrono.map((h, i) => {
+    const x = chrono.length === 1 ? width / 2 : (i / (chrono.length - 1)) * width;
+    const y = height - (((h.elo || minElo) - minElo) / range) * (height - 20) - 10;
+    return { x, y, ...h };
+  });
+
+  const linePath = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const areaPath = `0,${height} ${linePath} ${width},${height}`;
+  const netChange = mmrHistory.reduce((acc, h) => acc + (h.change || 0), 0);
+
+  return (
+    <div className="rounded-2xl bg-[#0d121c] border border-white/10 p-5 space-y-4 shadow-lg">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-emerald-400" />
+          <h3 className="text-lg font-black text-white uppercase tracking-wider font-['Teko'] leading-none">
+            CANLI KP (RR) & ELO GEÇMİŞİ
+          </h3>
+          <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 font-bold">
+            Son {chrono.length} Dereceli Maç
+          </span>
+        </div>
+        <div
+          className={`text-xs font-black px-2.5 py-1 rounded-lg border ${
+            netChange >= 0
+              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+              : 'bg-val-red/10 text-val-red border-val-red/30'
+          }`}
+        >
+          Net Değişim: {netChange >= 0 ? `+${netChange}` : netChange} KP
+        </div>
+      </div>
+
+      {/* SVG Line & Area Chart */}
+      <div className="w-full overflow-x-auto">
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-28 overflow-visible">
+          <defs>
+            <linearGradient id="eloGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#10b981" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
+            </linearGradient>
+          </defs>
+          <polygon points={areaPath} fill="url(#eloGrad)" />
+          <polyline
+            points={linePath}
+            fill="none"
+            stroke="#10b981"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {pts.map((p, i) => (
+            <g key={i}>
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r="4"
+                fill={p.change >= 0 ? '#10b981' : '#ff4655'}
+                stroke="#0d121c"
+                strokeWidth="2"
+              />
+            </g>
+          ))}
+        </svg>
+      </div>
+
+      {/* Recent Match KP Pills */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {mmrHistory.slice(0, 5).map((h, idx) => (
+          <div
+            key={idx}
+            className="p-2.5 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-2"
+          >
+            <div className="min-w-0">
+              <div className="text-[10px] text-slate-400 truncate">{h.map}</div>
+              <div className="text-xs font-black text-white truncate">{h.tier}</div>
+              <div className="text-[10px] text-slate-500">{h.rr} KP</div>
+            </div>
+            <div
+              className={`flex items-center text-xs font-black px-1.5 py-0.5 rounded ${
+                h.change >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-val-red/15 text-val-red'
+              }`}
+            >
+              {h.change >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+              <span>{h.change >= 0 ? `+${h.change}` : h.change}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// 2. REAL LIVE ENCOUNTERS VIEW (Teammates / Duos & Opponents from real matches)
+export function EncountersView({ encounters, onSelectPlayer }) {
+  const teammates = encounters?.teammates || [];
+  const opponents = encounters?.opponents || [];
+
+  if (teammates.length === 0 && opponents.length === 0) {
+    return (
+      <div className="rounded-2xl bg-[#0d121c] border border-white/10 p-10 text-center space-y-2">
+        <Users className="w-8 h-8 text-slate-500 mx-auto" />
+        <p className="text-sm font-bold text-white">Karşılaşma Verisi Henüz Yok</p>
+        <p className="text-xs text-slate-400">
+          Canlı Riot maç geçmişi yüklendiğinde beraber oynadığınız takım arkadaşlarınız ve rakipleriniz burada otomatik listelenir.
+        </p>
+      </div>
+    );
+  }
+
+  const renderList = (title, items, badgeColor) => (
+    <div className="rounded-2xl bg-[#0d121c] border border-white/10 overflow-hidden">
+      <div className="px-4 py-3 bg-[#0a0f18] border-b border-white/5 flex items-center justify-between">
+        <h4 className="text-sm font-black text-white uppercase tracking-wider">{title}</h4>
+        <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${badgeColor}`}>
+          {items.length} Oyuncu
+        </span>
+      </div>
+      <div className="divide-y divide-white/5">
+        {items.map((p) => (
+          <div
+            key={`${p.name}#${p.tag}`}
+            onClick={() => onSelectPlayer && onSelectPlayer(`${p.name}#${p.tag}`)}
+            className="px-4 py-3 flex items-center justify-between hover:bg-white/[0.04] transition cursor-pointer group"
+          >
+            <div className="flex items-center gap-3">
+              <img
+                src={p.avatar || 'https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/displayicon.png'}
+                alt={p.name}
+                className="w-9 h-9 rounded-lg bg-slate-900 border border-white/10 object-cover"
+              />
+              <div>
+                <div className="text-xs font-bold text-white group-hover:text-val-red transition">
+                  {p.name} <span className="text-slate-500 font-mono">#{p.tag}</span>
+                </div>
+                <div className="flex items-center gap-1 text-[10px] text-slate-400">
+                  {p.rankIcon && <img src={p.rankIcon} alt="" className="w-3.5 h-3.5" />}
+                  <span>{p.rank}</span>
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-xs font-black text-white">{p.matches} Maç</div>
+              <div className={`text-[10px] font-bold ${p.winRate >= 50 ? 'text-emerald-400' : 'text-val-red'}`}>
+                {p.wins}W - {p.losses}L (%{p.winRate})
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {renderList('Beraber Oynadıkların (Takım / Duo)', teammates, 'bg-emerald-500/15 text-emerald-400')}
+      {renderList('Karşına Gelen Rakipler', opponents, 'bg-val-red/15 text-val-red')}
+    </div>
+  );
+}
+
+// 3. 1v1 LIVE FRIEND COMPARISON MODAL (VS MODE)
+export function ComparePlayersModal({ isOpen, onClose, playerA }) {
+  const [queryB, setQueryB] = useState('');
+  const [playerB, setPlayerB] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  if (!isOpen || !playerA) return null;
+
+  const handleCompare = async (e) => {
+    e.preventDefault();
+    if (!queryB.trim()) return;
+    setLoading(true);
+    const parts = queryB.trim().split('#');
+    const apiKey = localStorage.getItem('henrik_api_key');
+    const data = await getValorantPlayer(parts[0] || '', parts[1] || 'TR1', apiKey, 'tr');
+    setPlayerB(data);
+    setLoading(false);
+  };
+
+  const rows = playerB
+    ? [
+        { label: 'Mevcut Derece', a: playerA.currentRank?.ratingText || '—', b: playerB.currentRank?.ratingText || '—', numeric: false },
+        { label: 'Hesap Seviyesi', a: playerA.level || 0, b: playerB.level || 0, numeric: true },
+        { label: 'Kazanma %', a: playerA.stats?.winRate || 0, b: playerB.stats?.winRate || 0, suffix: '%', numeric: true },
+        { label: 'K/D Oranı', a: playerA.stats?.kd || 0, b: playerB.stats?.kd || 0, numeric: true },
+        { label: 'Hasar / Tur (ADR)', a: playerA.stats?.adr || 0, b: playerB.stats?.adr || 0, numeric: true },
+        { label: 'Kafa Vuruşu (HS%)', a: playerA.stats?.headshotPct || 0, b: playerB.stats?.headshotPct || 0, suffix: '%', numeric: true },
+        { label: 'Ortalama ACS', a: playerA.stats?.acs || 0, b: playerB.stats?.acs || 0, numeric: true }
+      ]
+    : [];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl rounded-2xl bg-[#0d121c] border border-white/15 p-6 space-y-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2">
+            <Swords className="w-5 h-5 text-val-red" />
+            <h3 className="text-base font-black text-white">1v1 Canlı Oyuncu Karşılaştırma (VS)</h3>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-white/5 hover:bg-val-red text-slate-300 hover:text-white transition">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleCompare} className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={queryB}
+              onChange={(e) => setQueryB(e.target.value)}
+              placeholder="Karşılaştırılacak Riot ID (örn: F r e e s i a#1903)..."
+              className="w-full bg-black/60 border border-white/15 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-val-red"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-5 py-2 rounded-xl bg-val-red hover:bg-red-600 text-white font-black text-xs transition disabled:opacity-50"
+          >
+            {loading ? 'Çekiliyor...' : 'Karşılaştır'}
+          </button>
+        </form>
+
+        {playerB && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 items-center text-center bg-black/40 p-4 rounded-xl border border-white/5">
+              <div className="flex flex-col items-center gap-1.5">
+                <img src={playerA.avatar} alt="" className="w-12 h-12 rounded-full border-2 border-cyan-400 object-cover" />
+                <div className="text-sm font-black text-white">{playerA.name}</div>
+                <div className="text-[10px] text-slate-400">#{playerA.tag}</div>
+              </div>
+              <div className="text-2xl font-black text-val-red font-['Teko'] tracking-widest">VS</div>
+              <div className="flex flex-col items-center gap-1.5">
+                <img src={playerB.avatar} alt="" className="w-12 h-12 rounded-full border-2 border-val-red object-cover" />
+                <div className="text-sm font-black text-white">{playerB.name}</div>
+                <div className="text-[10px] text-slate-400">#{playerB.tag}</div>
+              </div>
+            </div>
+
+            <div className="divide-y divide-white/5 rounded-xl border border-white/10 overflow-hidden text-xs">
+              {rows.map((r) => {
+                const aWins = r.numeric && Number(r.a) > Number(r.b);
+                const bWins = r.numeric && Number(r.b) > Number(r.a);
+                return (
+                  <div key={r.label} className="grid grid-cols-3 items-center px-4 py-2.5 bg-[#0a0f18]">
+                    <div className={`font-black ${aWins ? 'text-emerald-400' : 'text-white'}`}>
+                      {r.a}{r.suffix || ''} {aWins && '★'}
+                    </div>
+                    <div className="text-center text-[11px] text-slate-400 font-semibold">{r.label}</div>
+                    <div className={`text-right font-black ${bWins ? 'text-emerald-400' : 'text-white'}`}>
+                      {bWins && '★ '} {r.b}{r.suffix || ''}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// 4. STREAMER OBS OVERLAY PREVIEW MODAL
+export function ObsOverlayModal({ isOpen, onClose, playerData }) {
+  const [copied, setCopied] = useState(false);
+
+  if (!isOpen || !playerData) return null;
+
+  const lastChange = playerData.mmrHistory?.[0]?.change;
+  const overlayText = `BOZKURT.GG | ${playerData.name}#${playerData.tag} • ${playerData.currentRank?.ratingText || '—'} (${playerData.currentRank?.rr ?? 0} KP) | ${playerData.stats?.wins ?? 0}W - ${playerData.stats?.losses ?? 0}L (%${playerData.stats?.winRate ?? 0})`;
+
+  const handleCopy = () => {
+    navigator.clipboard?.writeText(overlayText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg rounded-2xl bg-[#0d121c] border border-white/15 p-6 space-y-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2">
+            <Tv className="w-5 h-5 text-val-red" />
+            <h3 className="text-base font-black text-white">Yayıncı OBS Overlay Kartı</h3>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-white/5 hover:bg-val-red text-slate-300 hover:text-white transition">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Live OBS Card Preview */}
+        <div className="p-6 rounded-2xl bg-[radial-gradient(circle_at_top_left,_#1e293b,_#020617)] border border-dashed border-white/20 flex items-center justify-center">
+          <div className="flex items-center gap-4 px-5 py-3 rounded-2xl bg-black/85 border border-val-red/40 shadow-[0_0_25px_rgba(255,70,85,0.3)]">
+            <img src={playerData.currentRank?.icon} alt="" className="w-12 h-12 object-contain" />
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black text-val-red tracking-wider font-['Teko'] uppercase">
+                  BOZKURT.GG
+                </span>
+                <span className="text-xs font-bold text-white">
+                  {playerData.name}#{playerData.tag}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-base font-black text-white">
+                  {playerData.currentRank?.ratingText}
+                </span>
+                <span className="text-xs font-bold text-cyan-400">
+                  {playerData.currentRank?.rr ?? 0} KP
+                </span>
+                {lastChange !== undefined && (
+                  <span className={`text-[11px] font-black px-1.5 py-0.5 rounded ${lastChange >= 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-val-red/20 text-val-red'}`}>
+                    {lastChange >= 0 ? `+${lastChange}` : lastChange}
+                  </span>
+                )}
+              </div>
+              <div className="text-[10px] text-slate-400 mt-0.5">
+                Sezon: <strong className="text-emerald-400">{playerData.stats?.wins ?? 0}W</strong> -{' '}
+                <strong className="text-val-red">{playerData.stats?.losses ?? 0}L</strong> (%{playerData.stats?.winRate ?? 0}) •{' '}
+                K/D <strong className="text-white">{playerData.stats?.kd ?? 0}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="w-full py-2.5 rounded-xl bg-val-red hover:bg-red-600 text-white font-black text-xs flex items-center justify-center gap-2 transition"
+        >
+          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+          <span>{copied ? 'Yayın Metni Kopyalandı!' : 'Canlı Yayın / Discord Durum Metnini Kopyala'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// =========================================================================
+// 5. BOZKURT SKORU (0-1000) + HARF NOTU + AKILLI KOÇLUK ANALİZİ (FEATURE 3)
+// =========================================================================
+export function BozkurtScoreCoachingCard({ coaching }) {
+  if (!coaching) return null;
+  const { score, gradeInfo, attackWr, defenseWr, attackRecord, defenseRecord, fk, fd, aces, quads, tips } = coaching;
+  const pct = Math.min(100, Math.max(0, Math.round((score / 1000) * 100)));
+
+  return (
+    <div className="rounded-2xl bg-[#0d121c] border border-white/10 p-5 space-y-4 shadow-xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Shield className="w-4 h-4 text-val-red" />
+          <h3 className="text-lg font-black text-white uppercase tracking-wider font-['Teko'] leading-none">
+            BOZKURT SKORU & AKILLI MAÇ KARNESİ
+          </h3>
+        </div>
+        <span className={`text-xs font-black px-2.5 py-0.5 rounded-lg border ${gradeInfo.bg} ${gradeInfo.color}`}>
+          Not: {gradeInfo.grade} • {gradeInfo.label}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        {/* Circular 0-1000 Gauge */}
+        <div className="md:col-span-4 flex items-center gap-4 p-3.5 rounded-xl bg-black/40 border border-white/5">
+          <div className="relative w-16 h-16 flex items-center justify-center flex-shrink-0">
+            <svg className="w-16 h-16 transform -rotate-90" viewBox="0 0 36 36">
+              <path
+                className="text-white/10"
+                strokeWidth="3.5"
+                stroke="currentColor"
+                fill="none"
+                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+              />
+              <path
+                className={gradeInfo.color}
+                strokeDasharray={`${pct}, 100`}
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                stroke="currentColor"
+                fill="none"
+                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-sm font-black text-white leading-none">{score}</span>
+              <span className="text-[9px] text-slate-400 font-bold">/1000</span>
+            </div>
+          </div>
+          <div className="space-y-1 text-xs">
+            <div className={`text-xl font-black leading-none ${gradeInfo.color}`}>{gradeInfo.grade}</div>
+            <div className="text-[11px] text-slate-300 font-bold">{fk} FK / {fd} FD</div>
+            <div className="flex items-center gap-1.5 text-[10px]">
+              {aces > 0 && <span className="px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-400 font-black">{aces} ACE</span>}
+              {quads > 0 && <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-black">{quads} 4K</span>}
+              {aces === 0 && quads === 0 && <span className="text-slate-500">Canlı Performans</span>}
+            </div>
+          </div>
+        </div>
+
+        {/* Attack vs Defense Side Split */}
+        <div className="md:col-span-8 p-3.5 rounded-xl bg-black/40 border border-white/5 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <div className="flex items-center justify-between text-xs mb-1">
+                <span className="text-slate-400 font-bold">Saldırı (Attack) Tur WR</span>
+                <span className="font-black text-val-red">{attackWr !== null ? `%${attackWr}` : '—'}</span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                <div className="h-full bg-val-red rounded-full" style={{ width: `${attackWr ?? 0}%` }} />
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">{attackRecord}</div>
+            </div>
+            <div>
+              <div className="flex items-center justify-between text-xs mb-1">
+                <span className="text-slate-400 font-bold">Savunma (Defense) Tur WR</span>
+                <span className="font-black text-cyan-400">{defenseWr !== null ? `%${defenseWr}` : '—'}</span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                <div className="h-full bg-cyan-400 rounded-full" style={{ width: `${defenseWr ?? 0}%` }} />
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">{defenseRecord}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Actionable Real-Data Coaching Tips */}
+      {tips?.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {tips.map((tip, idx) => (
+            <div
+              key={idx}
+              className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
+                tip.type === 'positive'
+                  ? 'bg-emerald-500/[0.06] border-emerald-500/20'
+                  : tip.type === 'warning'
+                  ? 'bg-amber-500/[0.06] border-amber-500/20'
+                  : 'bg-cyan-500/[0.06] border-cyan-500/20'
+              }`}
+            >
+              {tip.type === 'positive' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+              ) : tip.type === 'warning' ? (
+                <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+              ) : (
+                <Info className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" />
+              )}
+              <div>
+                <div className="font-black text-white">{tip.title}</div>
+                <div className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">{tip.text}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// =========================================================================
+// 6. CANLI RADYANT LİDER TABLOSU (TOP 100 — EU / NA / AP / KR) (FEATURE 4)
+// =========================================================================
+export function LiveRadiantLeaderboardView({ onSelectPlayer }) {
+  const [region, setRegion] = useState('eu');
+  const [players, setPlayers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const apiKey = localStorage.getItem('henrik_api_key');
+    getValorantLeaderboard(region, apiKey).then((list) => {
+      if (active) {
+        setPlayers(list);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [region]);
+
+  const filtered = players.filter((p) =>
+    `${p.name}#${p.tag}`.toLowerCase().includes(filter.trim().toLowerCase())
+  );
+
+  return (
+    <div className="rounded-2xl bg-[#0d121c] border border-white/10 overflow-hidden shadow-xl">
+      <div className="p-5 bg-[#0a0f18] border-b border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-yellow-500/15 border border-yellow-500/30 flex items-center justify-center">
+            <Trophy className="w-5 h-5 text-yellow-400" />
+          </div>
+          <div>
+            <h3 className="text-xl font-black text-white uppercase tracking-wider font-['Teko'] leading-none">
+              CANLI RADYANT LİDER TABLOSU (TOP 100)
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Riot sunucularından anlık çekilen en yüksek RR sıralaması — oyuncuya tıklayıp profiline git
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <div className="flex items-center bg-black/50 border border-white/10 rounded-lg p-0.5 text-xs font-bold">
+            {[
+              { id: 'eu', label: 'EU / TR' },
+              { id: 'na', label: 'NA' },
+              { id: 'ap', label: 'APAC' },
+              { id: 'kr', label: 'KR' }
+            ].map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setRegion(r.id)}
+                className={`px-3 py-1.5 rounded-md transition cursor-pointer ${
+                  region === r.id ? 'bg-val-red text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative flex-1 md:w-52">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Pro oyuncu ara..."
+              className="w-full bg-black/50 border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-val-red"
+            />
+          </div>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="p-12 text-center space-y-2.5">
+          <div className="w-7 h-7 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-slate-400">Canlı {region.toUpperCase()} Radyant sıralaması çekiliyor...</p>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="p-10 text-center text-xs text-slate-400">
+          Oyuncu bulunamadı veya canlı sıralama verisine ulaşılamadı.
+        </div>
+      ) : (
+        <div className="divide-y divide-white/5 max-h-[65vh] overflow-y-auto">
+          {filtered.map((p) => (
+            <div
+              key={`${p.rank}-${p.name}-${p.tag}`}
+              onClick={() => !p.isAnonymized && onSelectPlayer && onSelectPlayer(`${p.name}#${p.tag}`, region)}
+              className={`px-5 py-3 flex items-center justify-between transition ${
+                p.isAnonymized ? 'opacity-60 cursor-default' : 'hover:bg-white/[0.04] cursor-pointer group'
+              }`}
+            >
+              <div className="flex items-center gap-3.5">
+                <span
+                  className={`w-9 text-center font-black text-sm font-mono ${
+                    p.rank === 1
+                      ? 'text-yellow-400'
+                      : p.rank === 2
+                      ? 'text-slate-200'
+                      : p.rank === 3
+                      ? 'text-amber-500'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  #{p.rank}
+                </span>
+                <img
+                  src={p.avatar}
+                  alt={p.name}
+                  className="w-9 h-9 rounded-lg bg-slate-900 border border-white/10 object-cover"
+                />
+                <div>
+                  <div className="text-sm font-bold text-white group-hover:text-val-red transition">
+                    {p.name} <span className="text-xs text-slate-500 font-mono">#{p.tag}</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {p.isAnonymized ? 'Gizli Profil' : 'Radiant • Tıklayıp canlı profili aç'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-6 text-right">
+                <div>
+                  <div className="text-sm font-black text-yellow-400">{p.rr.toLocaleString()} RR</div>
+                  <div className="text-[10px] text-slate-500 font-bold">RADIANT</div>
+                </div>
+                <div className="w-16">
+                  <div className="text-xs font-black text-emerald-400">{p.wins} W</div>
+                  <div className="text-[10px] text-slate-500">Galibiyet</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// =========================================================================
+// 7. GERÇEK CANLI MAÇ & LOBİ RADARI (RIOT CLIENT LOCKFILE) (FEATURE 2)
+// =========================================================================
+export function LiveRiotRadarView({ playerData, onSelectPlayer }) {
+  const isDesktop = typeof window !== 'undefined' && Boolean(window.electronAPI?.scanRiotLive);
+  const [scanResult, setScanResult] = useState(null);
+  const [scanning, setScanning] = useState(false);
+  const [autoScan, setAutoScan] = useState(true);
+
+  const runScan = async () => {
+    if (!isDesktop) return;
+    setScanning(true);
+    try {
+      const res = await window.electronAPI.scanRiotLive();
+      setScanResult(res);
+    } catch {
+      setScanResult({ running: false, state: 'OFFLINE', message: 'Tarama sırasında hata oluştu.' });
+    }
+    setScanning(false);
+  };
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    runScan();
+    if (!autoScan) return;
+    const id = setInterval(runScan, 15000);
+    return () => clearInterval(id);
+  }, [isDesktop, autoScan]);
+
+  const lastMatchLobby = playerData?.groupedMatches?.[0]?.matches?.[0]?.rawLobby;
+
+  return (
+    <div className="space-y-6">
+      {/* Live Riot Client Status Card */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#0d1422] via-[#101829] to-[#1a0d14] border border-white/10 p-6 shadow-2xl space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-val-red/20 border border-val-red/40 flex items-center justify-center">
+              <Radar className={`w-6 h-6 text-val-red ${scanning ? 'animate-spin' : 'animate-pulse'}`} />
+            </div>
+            <div>
+              <h3 className="text-xl font-black text-white uppercase tracking-wider font-['Teko'] leading-none">
+                CANLI MAÇ & LOBİ RADARI (RIOT CLIENT)
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                {isDesktop
+                  ? 'Bilgisayarındaki açık Valorant istemcisini otomatik algılar — sıfır sahte veri'
+                  : 'Otomatik yerel Riot Client algılaması için BOZKURT.GG Masaüstü (.exe) uygulamasını kullanın'}
+              </p>
+            </div>
+          </div>
+
+          {isDesktop && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAutoScan(!autoScan)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                  autoScan
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                    : 'bg-white/5 border-white/10 text-slate-400'
+                }`}
+              >
+                Oto-Tara: {autoScan ? 'AÇIK' : 'KAPALI'}
+              </button>
+              <button
+                type="button"
+                onClick={runScan}
+                disabled={scanning}
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-val-red hover:bg-red-600 text-white text-xs font-black transition cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
+                <span>Şimdi Tara</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Live Detection Output */}
+        {isDesktop && scanResult && (
+          <div
+            className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+              scanResult.state === 'INGAME' || scanResult.state === 'PREGAME'
+                ? 'bg-emerald-500/10 border-emerald-500/30'
+                : scanResult.running
+                ? 'bg-cyan-500/10 border-cyan-500/30'
+                : 'bg-black/40 border-white/10'
+            }`}
+          >
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    scanResult.state === 'INGAME' || scanResult.state === 'PREGAME'
+                      ? 'bg-emerald-400 animate-ping'
+                      : scanResult.running
+                      ? 'bg-cyan-400'
+                      : 'bg-slate-500'
+                  }`}
+                />
+                <span className="text-sm font-black text-white">
+                  {scanResult.state === 'INGAME'
+                    ? `MAÇTA • ${scanResult.map || 'Valorant'} (${scanResult.score || 'Canlı'})`
+                    : scanResult.state === 'PREGAME'
+                    ? `AJAN SEÇİMİNDE • ${scanResult.map || 'Harita Yükleniyor'}`
+                    : scanResult.running
+                    ? 'VALORANT AÇIK (MENÜDE)'
+                    : 'VALORANT KAPALI'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300">{scanResult.message}</p>
+            </div>
+
+            {scanResult.playerName && scanResult.playerTag && (
+              <button
+                type="button"
+                onClick={() => onSelectPlayer && onSelectPlayer(`${scanResult.playerName}#${scanResult.playerTag}`, 'tr')}
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-val-red text-white text-xs font-black transition cursor-pointer whitespace-nowrap"
+              >
+                Profilini Aç: {scanResult.playerName}#{scanResult.playerTag} →
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Real 10-Player Last Match Lobby Breakdown (Zero fake players!) */}
+      {lastMatchLobby ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between px-1">
+            <h4 className="text-base font-black text-white uppercase tracking-wider font-['Teko'] text-xl">
+              SON MAÇIN GERÇEK 10 OYUNCULU LOBİ ANALİZİ ({lastMatchLobby.map} • {lastMatchLobby.teamAScore}:{lastMatchLobby.teamBScore})
+            </h4>
+            <span className="text-xs text-emerald-400 font-bold">Oyuncuya tıklayıp profilini aç</span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {[
+              { title: 'Kırmızı Takım (Team A)', players: lastMatchLobby.teamA || [], accent: 'border-emerald-500/25', badge: 'text-emerald-400' },
+              { title: 'Mavi Takım (Team B)', players: lastMatchLobby.teamB || [], accent: 'border-val-red/25', badge: 'text-val-red' }
+            ].map((team) => (
+              <div key={team.title} className={`rounded-2xl bg-[#0d121c] border ${team.accent} p-4 space-y-2.5`}>
+                <div className={`text-xs font-black uppercase tracking-wider ${team.badge}`}>{team.title}</div>
+                {team.players.map((p, i) => {
+                  const isSmurf = p.level <= 35 && p.kd >= 1.5;
+                  return (
+                    <div
+                      key={`${p.name}-${i}`}
+                      onClick={() => onSelectPlayer && onSelectPlayer(`${p.name}#${p.tag}`, 'tr')}
+                      className={`p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
+                        p.isMe
+                          ? 'bg-cyan-500/10 border-cyan-500/40'
+                          : 'bg-black/40 hover:bg-white/[0.05] border-white/5'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img src={p.agentIcon} alt={p.agent} className="w-9 h-9 rounded-lg bg-slate-900 border border-white/10" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white truncate flex items-center gap-1.5">
+                            <span>{p.name}</span>
+                            <span className="text-slate-500 font-mono">#{p.tag}</span>
+                            {isSmurf && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-black">
+                                SMURF?
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {p.agent} • LVL {p.level} • {p.k}/{p.d}/{p.a}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <div className="flex items-center justify-end gap-1 text-xs font-black text-white">
+                          {p.rankIcon && <img src={p.rankIcon} alt="" className="w-4 h-4" />}
+                          <span>{p.rank}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {p.kd} KD • %{p.hs} HS
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-2xl bg-[#0d121c] border border-white/10 p-10 text-center space-y-2">
+          <Globe className="w-8 h-8 text-slate-500 mx-auto" />
+          <p className="text-sm font-bold text-white">Henüz Oyuncu Profili Seçilmedi</p>
+          <p className="text-xs text-slate-400">
+            Valorant'ı açıp "Şimdi Tara"ya basın ya da arama çubuğundan kendi Riot ID'nizi aratıp son maçınızdaki 10 gerçek oyuncuyu analiz edin.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// =========================================================================
+// 8. GÜNLÜK OTURUM TAKİBİ + WINDOWS BİLDİRİMİ (FEATURE 3)
+// =========================================================================
+export function DailySessionCard({ playerData }) {
+  const [notified, setNotified] = useState(false);
+  if (!playerData?.groupedMatches?.length) return null;
+
+  const latestDay = playerData.groupedMatches[0];
+  const dayMatches = latestDay.matches || [];
+  const w = dayMatches.filter((m) => m.won).length;
+  const l = dayMatches.length - w;
+  const sessionKp = (playerData.mmrHistory || [])
+    .slice(0, Math.min(dayMatches.length, 5))
+    .reduce((sum, h) => sum + (h.change || 0), 0);
+
+  const isDesktop = typeof window !== 'undefined' && Boolean(window.electronAPI?.notifyDesktop);
+
+  const handleTestNotify = async () => {
+    const latest = dayMatches[0];
+    const title = `🐺 BOZKURT.GG • ${playerData.name}#${playerData.tag}`;
+    const body = `${latestDay.date} Oturumu: ${w}W - ${l}L (${sessionKp >= 0 ? `+${sessionKp}` : sessionKp} KP) • Son Maç: ${latest?.map || ''} (${latest?.score || ''})`;
+    if (isDesktop) {
+      await window.electronAPI.notifyDesktop({ title, body });
+    } else if ('Notification' in window) {
+      if (Notification.permission === 'granted') new Notification(title, { body });
+      else if (Notification.permission !== 'denied') {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') new Notification(title, { body });
+      }
+    }
+    setNotified(true);
+    setTimeout(() => setNotified(false), 2000);
+  };
+
+  return (
+    <div className="rounded-2xl bg-gradient-to-r from-[#0e1524] via-[#0d121c] to-[#170e14] border border-white/10 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-val-red/15 border border-val-red/30 flex items-center justify-center flex-shrink-0">
+          <Flame className="w-5 h-5 text-val-red" />
+        </div>
+        <div>
+          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            Son Oturum Özeti ({latestDay.date})
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 mt-0.5 text-xs font-black">
+            <span className="text-emerald-400">{w}W</span>
+            <span className="text-slate-500">-</span>
+            <span className="text-val-red">{l}L</span>
+            <span className="text-slate-600">•</span>
+            <span className={sessionKp >= 0 ? 'text-emerald-400' : 'text-val-red'}>
+              {sessionKp >= 0 ? `+${sessionKp}` : sessionKp} KP
+            </span>
+            <span className="text-slate-600">•</span>
+            <span className="text-white">{latestDay.summary?.kd} K/D</span>
+            <span className="text-slate-600">•</span>
+            <span className="text-cyan-400">{latestDay.summary?.acs} ACS</span>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={handleTestNotify}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-val-red/20 border border-white/10 hover:border-val-red/40 text-[11px] font-bold text-slate-200 transition cursor-pointer whitespace-nowrap"
+      >
+        <Bell className="w-3.5 h-3.5 text-val-red" />
+        <span>{notified ? 'Bildirim Gönderildi!' : 'Masaüstü Bildirimi'}</span>
+      </button>
+    </div>
+  );
+}
+
+// =========================================================================
+// 9. PAYLAŞILABİLİR HD BOZKURT.GG OYUNCU KARTI (.PNG İNDİR) (FEATURE 2)
+// =========================================================================
+export function SharePlayerCardModal({ isOpen, onClose, playerData }) {
+  const [downloaded, setDownloaded] = useState(false);
+  if (!isOpen || !playerData) return null;
+
+  const score = playerData.bozkurtCoaching?.score || playerData.stats?.trackerScore || 650;
+  const grade = playerData.bozkurtCoaching?.gradeInfo?.grade || 'A';
+  const topAgent = playerData.topAgents?.[0]?.name || 'Jett';
+
+  const handleDownloadPng = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 630;
+    const ctx = canvas.getContext('2d');
+
+    // Dark Esports Gradient Background
+    const grad = ctx.createLinearGradient(0, 0, 1200, 630);
+    grad.addColorStop(0, '#07090e');
+    grad.addColorStop(0.55, '#111625');
+    grad.addColorStop(1, '#260a10');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1200, 630);
+
+    // Red accent top & left bars
+    ctx.fillStyle = '#ff4655';
+    ctx.fillRect(0, 0, 1200, 8);
+    ctx.fillRect(48, 48, 8, 92);
+
+    // Brand Header
+    ctx.fillStyle = '#ff4655';
+    ctx.font = '900 28px Segoe UI, sans-serif';
+    ctx.fillText('BOZKURT.GG  •  CANLI VALORANT KARTI', 74, 82);
+
+    // Player Name & Tag
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 58px Segoe UI, sans-serif';
+    ctx.fillText(`${playerData.name} #${playerData.tag}`, 74, 144);
+
+    // Rank & Peak Box
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(48, 185, 520, 155);
+    ctx.strokeStyle = 'rgba(255,70,85,0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(48, 185, 520, 155);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 20px Segoe UI';
+    ctx.fillText('MEVCUT DERECE', 76, 226);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 44px Segoe UI';
+    ctx.fillText(playerData.currentRank?.ratingText || 'Derecesiz', 76, 278);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 24px Segoe UI';
+    ctx.fillText(`${playerData.currentRank?.rr ?? 0} KP  •  Zirve: ${playerData.peakRank?.ratingText || '—'}`, 76, 318);
+
+    // BOZKURT Score Box
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(600, 185, 552, 155);
+    ctx.strokeStyle = 'rgba(56,189,248,0.45)';
+    ctx.strokeRect(600, 185, 552, 155);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 20px Segoe UI';
+    ctx.fillText('BOZKURT SKORU', 630, 226);
+    ctx.fillStyle = '#facc15';
+    ctx.font = '900 62px Segoe UI';
+    ctx.fillText(`${score}`, 630, 298);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 24px Segoe UI';
+    ctx.fillText('/ 1000', 760, 298);
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = '900 66px Segoe UI';
+    ctx.fillText(grade, 1020, 292);
+
+    // 4 Core Stat Tiles
+    const stats = [
+      { label: 'K/D ORANI', value: `${playerData.stats?.kd ?? 0}`, color: '#10b981' },
+      { label: 'KAZANMA %', value: `%${playerData.stats?.winRate ?? 0}`, color: '#38bdf8' },
+      { label: 'KAFA VURUŞU', value: `%${playerData.stats?.headshotPct ?? 0}`, color: '#facc15' },
+      { label: 'HASAR / TUR', value: `${playerData.stats?.adr ?? 0}`, color: '#ff4655' }
+    ];
+    stats.forEach((s, idx) => {
+      const bx = 48 + idx * 280;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(bx, 372, 260, 130);
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.strokeRect(bx, 372, 260, 130);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 18px Segoe UI';
+      ctx.fillText(s.label, bx + 22, 412);
+      ctx.fillStyle = s.color;
+      ctx.font = '900 44px Segoe UI';
+      ctx.fillText(s.value, bx + 22, 474);
+    });
+
+    // Footer
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 22px Segoe UI';
+    ctx.fillText(
+      `Sezon: ${playerData.stats?.wins ?? 0}W - ${playerData.stats?.losses ?? 0}L  •  En İyi Ajan: ${topAgent}  •  LVL ${playerData.level || 1}`,
+      48,
+      572
+    );
+    ctx.fillStyle = '#ff4655';
+    ctx.font = '900 22px Segoe UI';
+    ctx.fillText('BOZKURT.GG', 1005, 572);
+
+    const link = document.createElement('a');
+    link.download = `BOZKURT-${playerData.name}-${playerData.tag}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    setDownloaded(true);
+    setTimeout(() => setDownloaded(false), 2200);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4" onClick={onClose}>
+      <div className="w-full max-w-xl rounded-2xl bg-[#0d121c] border border-white/15 p-6 space-y-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2">
+            <ImageIcon className="w-5 h-5 text-val-red" />
+            <h3 className="text-base font-black text-white">Paylaşılabilir BOZKURT.GG Oyuncu Kartı (.PNG)</h3>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-white/5 hover:bg-val-red text-slate-300 hover:text-white transition">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Visual Card Preview */}
+        <div className="rounded-2xl p-5 bg-gradient-to-br from-[#07090e] via-[#111625] to-[#260a10] border border-val-red/40 space-y-4 shadow-xl">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[10px] font-black text-val-red tracking-widest uppercase">BOZKURT.GG • CANLI KART</div>
+              <div className="text-xl font-black text-white">
+                {playerData.name} <span className="text-slate-400 text-sm">#{playerData.tag}</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-xs font-bold text-slate-400">BOZKURT SKORU</div>
+              <div className="text-2xl font-black text-yellow-400">{score} <span className="text-emerald-400">({grade})</span></div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2 text-center text-xs">
+            <div className="p-2.5 rounded-xl bg-black/40 border border-white/10">
+              <div className="text-[10px] text-slate-400">K/D</div>
+              <div className="text-base font-black text-emerald-400">{playerData.stats?.kd ?? 0}</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-black/40 border border-white/10">
+              <div className="text-[10px] text-slate-400">WIN %</div>
+              <div className="text-base font-black text-cyan-400">%{playerData.stats?.winRate ?? 0}</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-black/40 border border-white/10">
+              <div className="text-[10px] text-slate-400">HS %</div>
+              <div className="text-base font-black text-yellow-400">%{playerData.stats?.headshotPct ?? 0}</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-black/40 border border-white/10">
+              <div className="text-[10px] text-slate-400">ADR</div>
+              <div className="text-base font-black text-val-red">{playerData.stats?.adr ?? 0}</div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] text-slate-300 pt-1 border-t border-white/10">
+            <span>{playerData.currentRank?.ratingText} ({playerData.currentRank?.rr ?? 0} KP)</span>
+            <span>En İyi Ajan: <strong className="text-white">{topAgent}</strong></span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDownloadPng}
+          className="w-full py-3 rounded-xl bg-val-red hover:bg-red-600 text-white font-black text-xs flex items-center justify-center gap-2 transition shadow-[0_0_15px_rgba(255,70,85,0.4)] cursor-pointer"
+        >
+          {downloaded ? <Check className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+          <span>{downloaded ? 'HD PNG Kart İndirildi!' : 'HD Oyuncu Kartını İndir (1200x630 PNG)'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// =========================================================================
+// 10. DISCORD WEBHOOK ENTEGRASYONU (TEK TIKLA SUNUCUYA PAYLAŞ) (FEATURE 5)
+// =========================================================================
+export function DiscordWebhookModal({ isOpen, onClose, playerData }) {
+  const [webhookUrl, setWebhookUrl] = useState(() => localStorage.getItem('bozkurt_discord_webhook') || '');
+  const [status, setStatus] = useState('');
+  const [sending, setSending] = useState(false);
+
+  if (!isOpen || !playerData) return null;
+
+  const handleSaveAndSend = async (e) => {
+    e.preventDefault();
+    const clean = webhookUrl.trim();
+    localStorage.setItem('bozkurt_discord_webhook', clean);
+    if (!clean.startsWith('https://discord.com/api/webhooks/')) {
+      setStatus('Geçerli bir Discord Webhook URL girin (https://discord.com/api/webhooks/...).');
+      return;
+    }
+
+    setSending(true);
+    setStatus('');
+    try {
+      const score = playerData.bozkurtCoaching?.score || playerData.stats?.trackerScore || 0;
+      const grade = playerData.bozkurtCoaching?.gradeInfo?.grade || 'A';
+      const res = await fetch(clean, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'BOZKURT.GG',
+          embeds: [
+            {
+              title: `🐺 ${playerData.name}#${playerData.tag} — Canlı Valorant Profili`,
+              color: 16729685,
+              fields: [
+                { name: 'Mevcut Derece', value: `${playerData.currentRank?.ratingText || '—'} (${playerData.currentRank?.rr ?? 0} KP)`, inline: true },
+                { name: 'BOZKURT Skoru', value: `${score} / 1000 (${grade})`, inline: true },
+                { name: 'Kazanma %', value: `%${playerData.stats?.winRate ?? 0} (${playerData.stats?.wins ?? 0}W - ${playerData.stats?.losses ?? 0}L)`, inline: true },
+                { name: 'K/D Oranı', value: `${playerData.stats?.kd ?? 0}`, inline: true },
+                { name: 'HS%', value: `%${playerData.stats?.headshotPct ?? 0}`, inline: true },
+                { name: 'Hasar/Tur (ADR)', value: `${playerData.stats?.adr ?? 0}`, inline: true }
+              ],
+              footer: { text: 'BOZKURT.GG • Canlı Riot Verisi' }
+            }
+          ]
+        })
+      });
+      setStatus(res.ok ? 'Discord sunucuna başarıyla gönderildi!' : 'Discord gönderimi başarısız oldu, linki kontrol et.');
+    } catch {
+      setStatus('Bağlantı hatası oluştu.');
+    }
+    setSending(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4" onClick={onClose}>
+      <div className="w-full max-w-lg rounded-2xl bg-[#0d121c] border border-white/15 p-6 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2">
+            <Send className="w-5 h-5 text-[#5865F2]" />
+            <h3 className="text-base font-black text-white">Discord Webhook — Otomatik Paylaşım</h3>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-white/5 hover:bg-val-red text-slate-300 hover:text-white transition">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-400 leading-relaxed">
+          Discord kanal ayarlarından <strong className="text-white">Entegrasyonlar → Webhook Oluştur → URL Kopyala</strong> yapıp buraya yapıştır. Artık hem profilini hem de maç detaylarını tek tıkla Discord'a atabilirsin!
+        </p>
+
+        <form onSubmit={handleSaveAndSend} className="space-y-3">
+          <input
+            type="url"
+            value={webhookUrl}
+            onChange={(e) => setWebhookUrl(e.target.value)}
+            placeholder="https://discord.com/api/webhooks/..."
+            className="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#5865F2]"
+          />
+          {status && <div className="text-xs font-bold text-emerald-400">{status}</div>}
+          <button
+            type="submit"
+            disabled={sending}
+            className="w-full py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>{sending ? 'Gönderiliyor...' : 'Kaydet ve Profili Discord\'a Gönder'}</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// =========================================================================
+// 11. SEZON GEÇMİŞİ TABLOSU (E1:A3 -> V26:A6 RESMİ RIOT ARŞİVİ)
+// =========================================================================
+export function SeasonHistoryCard({ seasonHistory }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!Array.isArray(seasonHistory) || seasonHistory.length === 0) return null;
+
+  const totalGames = seasonHistory.reduce((s, x) => s + (x.games || 0), 0);
+  const totalWins = seasonHistory.reduce((s, x) => s + (x.wins || 0), 0);
+  const visible = expanded ? seasonHistory : seasonHistory.slice(0, 6);
+
+  return (
+    <div className="rounded-2xl bg-[#0d121c] border border-white/10 overflow-hidden shadow-lg">
+      <div className="px-5 py-3.5 bg-[#0a0f18] border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Trophy className="w-4 h-4 text-yellow-400" />
+          <h3 className="text-xl font-black text-white uppercase tracking-wider font-['Teko'] leading-none">
+            SEZON GEÇMİŞİ (TÜM SEZONLAR • {seasonHistory.length} SEZON)
+          </h3>
+        </div>
+        <div className="text-[11px] text-slate-400 font-bold">
+          Riot Toplam: <strong className="text-white">{totalGames} Maç</strong> ({totalWins}W - {Math.max(0, totalGames - totalWins)}L)
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-white/[0.02] text-[10px] uppercase text-slate-400 border-b border-white/5">
+            <tr>
+              <th className="py-2.5 px-4">Sezon</th>
+              <th className="py-2.5 px-3">Bitiş Derecesi</th>
+              <th className="py-2.5 px-3 text-right">Maç</th>
+              <th className="py-2.5 px-3 text-right">G / M</th>
+              <th className="py-2.5 px-4 text-right">Kazanma %</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {visible.map((s) => (
+              <tr key={s.key} className="hover:bg-white/[0.03] transition">
+                <td className="py-2.5 px-4 font-black text-white">{s.label}</td>
+                <td className="py-2.5 px-3">
+                  <div className="flex items-center gap-2">
+                    {s.rankIcon && <img src={s.rankIcon} alt={s.rank} className="w-5 h-5 object-contain" />}
+                    <span className="font-bold text-slate-200">{s.rank}</span>
+                  </div>
+                </td>
+                <td className="py-2.5 px-3 text-right font-bold text-white">{s.games}</td>
+                <td className="py-2.5 px-3 text-right font-mono">
+                  <span className="text-emerald-400 font-bold">{s.wins}W</span>
+                  <span className="text-slate-500 mx-1">-</span>
+                  <span className="text-val-red font-bold">{s.losses}L</span>
+                </td>
+                <td className="py-2.5 px-4 text-right">
+                  <span className={`font-black ${s.winRate >= 50 ? 'text-emerald-400' : 'text-slate-300'}`}>
+                    %{s.winRate}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {seasonHistory.length > 6 && (
+        <div className="p-2.5 bg-white/[0.02] border-t border-white/5">
+          <button
+            type="button"
+            onClick={() => setExpanded(!expanded)}
+            className="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-black text-white transition cursor-pointer"
+          >
+            {expanded
+              ? 'Daha Az Sezon Göster ▲'
+              : `Tüm ${seasonHistory.length} Sezonu Göster (+${seasonHistory.length - 6} Eski Sezon) ▼`}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

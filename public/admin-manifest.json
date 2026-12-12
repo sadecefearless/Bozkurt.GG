@@ -1,0 +1,17 @@
+{
+  "name": "BOZKURT.GG Yönetici Paneli",
+  "short_name": "BOZKURT Admin",
+  "description": "BOZKURT.GG VIP Lisans & Satış Yönetim Uygulaması",
+  "start_url": "./bozkurt-yonetim.html",
+  "display": "standalone",
+  "background_color": "#07090e",
+  "theme_color": "#07090e",
+  "icons": [
+    {
+      "src": "./admin-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

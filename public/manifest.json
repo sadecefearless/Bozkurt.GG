@@ -1,0 +1,24 @@
+{
+  "name": "BOZKURT.GG — Valorant, LoL & E-Spor Tracker",
+  "short_name": "BOZKURT.GG",
+  "description": "Türkiye'nin Yerli E-Spor & Canlı Valorant / LoL İstatistik Platformu",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#07090e",
+  "theme_color": "#07090e",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

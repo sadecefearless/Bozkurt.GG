@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07090e" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/admin-icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="manifest" href="/admin-manifest.json" />
+    <title>BOZKURT.GG — Web Yönetici Paneli</title>
+    <style>
+      :root {
+        --bg: #07090e;
+        --panel: #0e131e;
+        --border: rgba(255, 255, 255, 0.1);
+        --gold: #facc15;
+        --green: #10b981;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: radial-gradient(circle at 15% 0%, rgba(250, 204, 21, 0.1), transparent 40%),
+                    radial-gradient(circle at 85% 0%, rgba(255, 70, 85, 0.12), transparent 40%),
+                    var(--bg);
+        color: #f8fafc;
+        min-height: 100vh;
+      }
+      .login-wrap {
+        min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+      }
+      .login-card {
+        max-width: 400px; width: 100%; background: var(--panel); border: 1px solid rgba(250, 204, 21, 0.3);
+        border-radius: 24px; padding: 30px; text-align: center; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      }
+      .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 20px 60px; display: none; }
+      header {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+        padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+      }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+      @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+      .card {
+        background: var(--panel); border: 1px solid var(--border);
+        border-radius: 20px; padding: 22px;
+      }
+      h2 { margin: 0 0 14px; font-size: 15px; color: var(--gold); letter-spacing: 0.04em; text-transform: uppercase; }
+      label { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; margin: 10px 0 6px; text-transform: uppercase; text-align: left; }
+      input, select, textarea {
+        width: 100%; background: rgba(0, 0, 0, 0.5); border: 1px solid var(--border);
+        border-radius: 12px; padding: 11px 14px; color: #fff; font-size: 13px; outline: none;
+      }
+      input:focus, select:focus { border-color: var(--gold); }
+      .btn {
+        border: none; border-radius: 12px; padding: 12px 18px; font-weight: 800; font-size: 13px;
+        cursor: pointer; transition: opacity 0.15s;
+      }
+      .btn:hover { opacity: 0.92; }
+      .btn-gold {
+        width: 100%; margin-top: 14px;
+        background: linear-gradient(135deg, #facc15, #d97706); color: #090d15;
+      }
+      .btn-sm {
+        padding: 6px 10px; font-size: 11px; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.08); color: #e2e8f0; border: 1px solid var(--border);
+      }
+      .btn-sm.green { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.35); color: #34d399; }
+      .btn-sm.red { background: rgba(255, 70, 85, 0.16); border-color: rgba(255, 70, 85, 0.35); color: #fda4af; }
+      .err { color: #fda4af; font-size: 12px; margin-top: 10px; min-height: 18px; }
+      .result-box {
+        margin-top: 14px; padding: 14px; border-radius: 14px;
+        background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); display: none;
+      }
+      .result-key {
+        font-family: Consolas, monospace; font-size: 20px; font-weight: 900;
+        color: #facc15; letter-spacing: 0.08em; margin: 6px 0 10px;
+      }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td { text-align: left; padding: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+      th { color: #94a3b8; font-size: 11px; text-transform: uppercase; }
+      .mono { font-family: Consolas, monospace; color: #facc15; font-weight: 800; }
+      .toast {
+        position: fixed; bottom: 20px; right: 20px; padding: 12px 18px; border-radius: 12px;
+        background: #10b981; color: #052e16; font-weight: 800; font-size: 12px; display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Strict Password Gate (Zero Hints) -->
+    <div class="login-wrap" id="loginWrap">
+      <form class="login-card" id="loginForm">
+        <img src="/admin-icon.svg" alt="BOZKURT Admin" width="60" height="60" style="border-radius:16px;" />
+        <h1 style="font-size:20px;margin:14px 0 6px;">BOZKURT.GG YÖNETİM</h1>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 18px;">Yetkili sunucu güvenlik anahtarınızı girin.</p>
+        <input id="secretInput" type="password" placeholder="Yönetici Şifresi..." autocomplete="current-password" required />
+        <button class="btn btn-gold" type="submit">🔒 Giriş Yap</button>
+        <div class="err" id="loginErr"></div>
+      </form>
+    </div>
+
+    <!-- Authenticated Web Admin Dashboard -->
+    <div class="wrap" id="adminWrap">
+      <header>
+        <div class="brand">
+          <img src="/admin-icon.svg" alt="" width="44" height="44" style="border-radius:12px;" />
+          <div>
+            <h1 style="margin:0;font-size:20px;">BOZKURT.GG • WEB YÖNETİM PANELİ</h1>
+            <div style="font-size:12px;color:#94a3b8;">Telefonundan veya tarayıcıdan 7/24 canlı VIP kod üret &amp; yönet</div>
+          </div>
+        </div>
+        <button class="btn btn-sm red" type="button" id="logoutBtn">Çıkış Yap</button>
+      </header>
+
+      <div class="grid">
+        <div class="card">
+          <h2>⚡ Canlı HMAC VIP Kodu Üret</h2>
+          <label for="tierSelect">Paket</label>
+          <select id="tierSelect">
+            <option value="VIP">VIP Sınırsız (Ömür Boyu • ₺490)</option>
+            <option value="ANNUAL">Yıllık Pro (365 Gün • ₺290)</option>
+            <option value="MONTHLY" selected>Aylık VIP (30 Gün • ₺69)</option>
+            <option value="WEEKLY">Haftalık VIP (7 Gün • ₺29)</option>
+          </select>
+          <label for="noteInput">Müşteri Adı / Not</label>
+          <input id="noteInput" type="text" placeholder="Örn: Ahmet (Shopier / Discord)" />
+          <button class="btn btn-gold" id="genBtn" type="button">✨ Sunucudan VIP Kodu Üret</button>
+          <div class="result-box" id="resultBox">
+            <div style="font-size:11px;color:#34d399;font-weight:700;">SUNUCU İMZALI VIP KODU HAZIR!</div>
+            <div class="result-key" id="resultKey"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm green" type="button" id="copyCodeBtn">📋 Kodu Kopyala</button>
+              <button class="btn btn-sm" type="button" id="copyMsgBtn">💬 Müşteri Mesajını Kopyala</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>📦 Toplu Stok Üret (.TXT)</h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+              <label for="bulkTier">Paket</label>
+              <select id="bulkTier">
+                <option value="WEEKLY">Haftalık</option>
+                <option value="MONTHLY" selected>Aylık</option>
+                <option value="ANNUAL">Yıllık</option>
+                <option value="VIP">Sınırsız VIP</option>
+              </select>
+            </div>
+            <div>
+              <label for="bulkCount">Adet</label>
+              <select id="bulkCount">
+                <option value="10">10 Adet</option>
+                <option value="25" selected>25 Adet</option>
+                <option value="50">50 Adet</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+            <button class="btn btn-sm green" type="button" id="bulkGenBtn">⚡ Toplu Üret</button>
+            <button class="btn btn-sm" type="button" id="bulkCopyBtn" style="display:none;">📋 Tümünü Kopyala</button>
+            <button class="btn btn-sm" type="button" id="bulkTxtBtn" style="display:none;">⬇️ .TXT İndir</button>
+          </div>
+          <textarea id="bulkOut" readonly style="display:none;height:110px;margin-top:10px;font-family:Consolas,monospace;color:#facc15;"></textarea>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px;overflow-x:auto;">
+        <h2>📋 Son Üretilen Kodlar (<span id="cnt">0</span>)</h2>
+        <table>
+          <thead>
+            <tr><th>VIP Kodu</th><th>Paket</th><th>Müşteri</th><th>Tarih</th><th>İşlem</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="toast" id="toast">Kopyalandı!</div>
+
+    <script>
+      const VAULT_KEY = 'bozkurt_web_admin_vault_v1';
+      let adminSecret = sessionStorage.getItem('bzk_web_admin_sec') || '';
+      let lastKey = null;
+      let lastBulk = '';
+
+      const showToast = (m) => {
+        const t = document.getElementById('toast');
+        t.textContent = m;
+        t.style.display = 'block';
+        setTimeout(() => (t.style.display = 'none'), 2200);
+      };
+
+      const tierMeta = (t) =>
+        t === 'VIP' ? { label: 'VIP Sınırsız', days: 3650 }
+        : t === 'ANNUAL' ? { label: 'Yıllık Pro', days: 365 }
+        : t === 'WEEKLY' ? { label: 'Haftalık VIP', days: 7 }
+        : { label: 'Aylık VIP', days: 30 };
+
+      const loadVault = () => { try { return JSON.parse(localStorage.getItem(VAULT_KEY) || '[]'); } catch { return []; } };
+      const saveVault = (v) => localStorage.setItem(VAULT_KEY, JSON.stringify(v));
+
+      const msgText = (k, label) =>
+        `🐺 BOZKURT.GG ${label} kodun hazır!\n\n🔑 VIP Kodun: ${k}\n\nUygulamada Premium / VIP sekmesinden aktif edebilirsin. Aynı Wi-Fi veya aynı Google hesabıyla hem PC'de hem telefonunda kullanabilirsin!`;
+
+      function renderVault() {
+        const list = loadVault();
+        document.getElementById('cnt').textContent = list.length;
+        const tb = document.getElementById('tbody');
+        if (!list.length) {
+          tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:20px;">Henüz kod üretilmedi.</td></tr>';
+          return;
+        }
+        tb.innerHTML = list.map((x) => `
+          <tr>
+            <td class="mono">${x.key}</td>
+            <td>${x.tier}</td>
+            <td>${x.note}</td>
+            <td style="color:#94a3b8;">${x.date}</td>
+            <td>
+              <button class="btn btn-sm green" onclick="navigator.clipboard.writeText('${x.key}')">Kopyala</button>
+            </td>
+          </tr>`).join('');
+      }
+
+      function unlockUI() {
+        document.getElementById('loginWrap').style.display = 'none';
+        document.getElementById('adminWrap').style.display = 'block';
+        renderVault();
+      }
+
+      async function verifySecret(sec) {
+        const res = await fetch('/api/license', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': sec },
+          body: JSON.stringify({ action: 'auth' })
+        });
+        return res.ok;
+      }
+
+      async function requestServerKey(tier) {
+        const m = tierMeta(tier);
+        const res = await fetch('/api/license', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': adminSecret },
+          body: JSON.stringify({ action: 'generate', tier, days: m.days })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.key) throw new Error('Yetkisiz veya sunucu hatası');
+        return data.key;
+      }
+
+      document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const sec = document.getElementById('secretInput').value.trim();
+        document.getElementById('loginErr').textContent = '';
+        try {
+          const ok = await verifySecret(sec);
+          if (ok) {
+            adminSecret = sec;
+            sessionStorage.setItem('bzk_web_admin_sec', sec);
+            unlockUI();
+          } else {
+            document.getElementById('loginErr').textContent = 'Hatalı yönetici şifresi.';
+          }
+        } catch {
+          document.getElementById('loginErr').textContent = 'Sunucuya bağlanılamadı (Vercel canlı ortamda çalışır).';
+        }
+      });
+
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        sessionStorage.removeItem('bzk_web_admin_sec');
+        location.reload();
+      });
+
+      document.getElementById('genBtn').addEventListener('click', async () => {
+        const tier = document.getElementById('tierSelect').value;
+        const note = document.getElementById('noteInput').value.trim() || 'Müşteri';
+        const m = tierMeta(tier);
+        try {
+          const key = await requestServerKey(tier);
+          lastKey = { key, tier: m.label };
+          const v = loadVault();
+          v.unshift({ key, tier: m.label, note, date: new Date().toLocaleString('tr-TR') });
+          saveVault(v);
+          document.getElementById('resultKey').textContent = key;
+          document.getElementById('resultBox').style.display = 'block';
+          document.getElementById('noteInput').value = '';
+          renderVault();
+          showToast('Sunucu imzalı VIP kodu üretildi!');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      document.getElementById('copyCodeBtn').addEventListener('click', () => {
+        if (lastKey) { navigator.clipboard.writeText(lastKey.key); showToast('Kod kopyalandı!'); }
+      });
+      document.getElementById('copyMsgBtn').addEventListener('click', () => {
+        if (lastKey) { navigator.clipboard.writeText(msgText(lastKey.key, lastKey.tier)); showToast('Mesaj kopyalandı!'); }
+      });
+
+      document.getElementById('bulkGenBtn').addEventListener('click', async () => {
+        const tier = document.getElementById('bulkTier').value;
+        const count = parseInt(document.getElementById('bulkCount').value, 10) || 10;
+        const m = tierMeta(tier);
+        const batch = [];
+        const v = loadVault();
+        const nowStr = new Date().toLocaleString('tr-TR');
+        for (let i = 0; i < count; i++) {
+          const k = await requestServerKey(tier);
+          batch.push(k);
+          v.unshift({ key: k, tier: m.label, note: 'Toplu Stok', date: nowStr });
+        }
+        saveVault(v);
+        lastBulk = batch.join('\n');
+        const out = document.getElementById('bulkOut');
+        out.value = lastBulk;
+        out.style.display = 'block';
+        document.getElementById('bulkCopyBtn').style.display = 'inline-block';
+        document.getElementById('bulkTxtBtn').style.display = 'inline-block';
+        renderVault();
+        showToast(`${count} adet kod üretildi!`);
+      });
+
+      document.getElementById('bulkCopyBtn').addEventListener('click', () => {
+        if (lastBulk) { navigator.clipboard.writeText(lastBulk); showToast('Tüm kodlar kopyalandı!'); }
+      });
+      document.getElementById('bulkTxtBtn').addEventListener('click', () => {
+        if (!lastBulk) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([lastBulk], { type: 'text/plain;charset=utf-8' }));
+        a.download = `bozkurt-stok-${new Date().toISOString().slice(0, 10)}.txt`;
+        a.click();
+      });
+
+      if (adminSecret) {
+        verifySecret(adminSecret).then((ok) => { if (ok) unlockUI(); }).catch(() => {});
+      }
+    </script>
+  </body>
+</html>
