@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import https from 'https';
 import { fileURLToPath } from 'url';
-import { pollLolClientStatus, applyRunesToLolClient, sendLolChampSelectChat } from './lcuService.js';
+import { pollLolClientStatus, applyRunesToLolClient, sendLolChampSelectChat, getLcuOwnSummonerProfile } from './lcuService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -346,12 +346,48 @@ ipcMain.handle('lol-lcu-send-chat', async (_event, message) => {
   return await sendLolChampSelectChat(message);
 });
 
+ipcMain.handle('lol-lcu-profile', async () => {
+  return await getLcuOwnSummonerProfile();
+});
+
 // Built-in Auto-Updater: Checks GitHub Releases (or custom update manifest) against app.getVersion()
 ipcMain.handle('check-for-updates', async (_event, repoSlug) => {
   const currentVersion = app.getVersion() || '1.0.0';
+  const compareSemver = (a, b) => {
+    const pa = String(a).replace(/^v/i, '').split('.').map(Number);
+    const pb = String(b).replace(/^v/i, '').split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+      if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+    }
+    return 0;
+  };
+
+  // Primary: Check live BOZKURT.GG Vercel update feed
+  try {
+    const res = await fetch('https://bozkurt-gg.vercel.app/api/version', {
+      headers: { 'User-Agent': 'BOZKURT-GG-Updater' }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const latest = String(data?.version || currentVersion).replace(/^v/i, '');
+      const hasUpdate = compareSemver(latest, currentVersion) > 0;
+      return {
+        checked: true,
+        hasUpdate,
+        currentVersion,
+        latestVersion: latest,
+        downloadUrl: data?.downloadUrl || '',
+        releaseNotes: data?.releaseNotes || '',
+        message: hasUpdate ? `Yeni sürüm bulundu: v${latest}` : `Uygulamanız güncel (v${currentVersion})!`
+      };
+    }
+  } catch (_) {}
+
+  // Secondary: Optional GitHub Releases fallback
   const repo = (repoSlug || process.env.BOZKURT_UPDATE_REPO || '').trim();
   if (!repo) {
-    return { checked: true, hasUpdate: false, currentVersion, message: 'Güncelsiniz (v' + currentVersion + ')' };
+    return { checked: true, hasUpdate: false, currentVersion, message: `Güncelsiniz (v${currentVersion})` };
   }
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
@@ -360,7 +396,7 @@ ipcMain.handle('check-for-updates', async (_event, repoSlug) => {
     if (!res.ok) return { checked: true, hasUpdate: false, currentVersion };
     const data = await res.json();
     const latest = String(data.tag_name || '').replace(/^v/i, '');
-    const hasUpdate = Boolean(latest && latest !== currentVersion);
+    const hasUpdate = compareSemver(latest, currentVersion) > 0;
     const exeAsset = (data.assets || []).find((a) => String(a.name || '').endsWith('.exe'));
     return {
       checked: true,

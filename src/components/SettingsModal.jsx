@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { X, Settings, ShieldCheck, LogOut, RefreshCw, Trash2, CheckCircle2, Mail } from 'lucide-react';
-import { removeLicense, getSavedGoogleEmail } from '../services/licenseService';
+import { X, Settings, ShieldCheck, LogOut, RefreshCw, Trash2, CheckCircle2, Mail, CloudUpload, CloudDownload } from 'lucide-react';
+import { removeLicense, getSavedGoogleEmail, saveGoogleEmail } from '../services/licenseService';
+import { APP_CONFIG } from '../config';
 
 export default function SettingsModal({
   isOpen,
@@ -10,6 +11,9 @@ export default function SettingsModal({
 }) {
   const [updateMsg, setUpdateMsg] = useState('');
   const [cacheMsg, setCacheMsg] = useState('');
+  const [syncMsg, setSyncMsg] = useState('');
+  const [syncEmail, setSyncEmail] = useState(() => getSavedGoogleEmail());
+  const [isSyncing, setIsSyncing] = useState(false);
   const googleEmail = getSavedGoogleEmail();
 
   if (!isOpen) return null;
@@ -27,13 +31,80 @@ export default function SettingsModal({
     try {
       if (window.electronAPI?.checkForUpdates) {
         const res = await window.electronAPI.checkForUpdates();
-        setUpdateMsg(res?.message || 'Uygulamanız güncel (v1.0.0)!');
+        if (res?.hasUpdate && res?.downloadUrl) {
+          setUpdateMsg(`Yeni sürüm mevcut (v${res.latestVersion})! İndirme başlatılıyor...`);
+          window.open(res.downloadUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        setUpdateMsg(res?.message || `Uygulamanız güncel (v${res?.currentVersion || '1.0.0'})!`);
       } else {
-        setUpdateMsg('Web sürümü her zaman en güncel versiyondur (v1.0.0)!');
+        const base = APP_CONFIG.BACKEND_URL || '';
+        const res = await fetch(`${base}/api/version`);
+        const json = res.ok ? await res.json() : null;
+        setUpdateMsg(`Web sürümü güncel (v${json?.version || '1.0.0'})!`);
       }
     } catch {
       setUpdateMsg('Uygulamanız güncel (v1.0.0)!');
     }
+  };
+
+  const handleCloudSync = async (action) => {
+    const cleanEmail = syncEmail.trim().toLowerCase();
+    const licKey = license?.key && !license?.isTrial ? license.key : '';
+    if (!cleanEmail && !licKey) {
+      setSyncMsg('Bulut eşitleme için Google e-postanı veya aktif VIP lisansını girmelisin.');
+      return;
+    }
+    if (cleanEmail) saveGoogleEmail(cleanEmail);
+    setIsSyncing(true);
+    setSyncMsg(action === 'push' ? 'Buluta yedekleniyor...' : 'Buluttan yükleniyor...');
+    try {
+      const base = APP_CONFIG.BACKEND_URL || '';
+      const body =
+        action === 'push'
+          ? {
+              action: 'push',
+              email: cleanEmail,
+              licenseKey: licKey,
+              payload: {
+                valRecents: JSON.parse(localStorage.getItem('bozkurt_recent_players_v1') || '[]'),
+                lolRecents: JSON.parse(localStorage.getItem('bozkurt_lol_recent_v1') || '[]'),
+                discordWebhook: localStorage.getItem('bozkurt_discord_webhook') || '',
+                lang: localStorage.getItem('bozkurt_lang') || 'tr'
+              }
+            }
+          : { action: 'pull', email: cleanEmail, licenseKey: licKey };
+
+      const res = await fetch(`${base}/api/profile-sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json();
+      if (action === 'push' && json?.ok) {
+        setSyncMsg(
+          json.persistent
+            ? '✓ Favoriler & ayarlar kalıcı bulut veritabanına kaydedildi!'
+            : '✓ Buluta gönderildi (kalıcı kayıt için Vercel Upstash Redis bağlanmalı).'
+        );
+      } else if (action === 'pull' && json?.ok && json?.profile) {
+        if (Array.isArray(json.profile.valRecents)) {
+          localStorage.setItem('bozkurt_recent_players_v1', JSON.stringify(json.profile.valRecents));
+        }
+        if (Array.isArray(json.profile.lolRecents)) {
+          localStorage.setItem('bozkurt_lol_recent_v1', JSON.stringify(json.profile.lolRecents));
+        }
+        if (json.profile.discordWebhook) {
+          localStorage.setItem('bozkurt_discord_webhook', json.profile.discordWebhook);
+        }
+        setSyncMsg('✓ Favoriler ve ayarlar buluttan geri yüklendi!');
+      } else {
+        setSyncMsg('Bu hesap için kayıtlı bulut yedeği bulunamadı.');
+      }
+    } catch {
+      setSyncMsg('Bulut senkronizasyonu şu an yanıt vermiyor.');
+    }
+    setIsSyncing(false);
   };
 
   const handleClearCache = () => {
@@ -165,6 +236,44 @@ export default function SettingsModal({
               {cacheMsg}
             </div>
           )}
+
+          {/* Cross-Device Cloud Profile Sync */}
+          <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-2.5">
+            <div className="font-bold text-white flex items-center justify-between">
+              <span>Bulut Profil Senkronizasyonu (PC ↔ Mobil)</span>
+              <span className="text-[10px] text-cyan-400 font-mono">BULUT</span>
+            </div>
+            <input
+              type="email"
+              value={syncEmail}
+              onChange={(e) => setSyncEmail(e.target.value)}
+              placeholder="Google E-posta (ör. adin@gmail.com)"
+              className="w-full bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={isSyncing}
+                onClick={() => handleCloudSync('push')}
+                className="py-2 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 font-bold text-[11px] flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+              >
+                <CloudUpload className="w-3.5 h-3.5" />
+                <span>Buluta Kaydet</span>
+              </button>
+              <button
+                type="button"
+                disabled={isSyncing}
+                onClick={() => handleCloudSync('pull')}
+                className="py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-bold text-[11px] flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+              >
+                <CloudDownload className="w-3.5 h-3.5" />
+                <span>Buluttan Yükle</span>
+              </button>
+            </div>
+            {syncMsg && (
+              <div className="p-2 rounded-lg bg-white/5 text-[11px] text-slate-200">{syncMsg}</div>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center justify-end pt-2 border-t border-white/10">

@@ -46,7 +46,10 @@ export default function LolTracker({
   setSearchQuery,
   isLoading,
   license,
-  onOpenUpgrade
+  onOpenUpgrade,
+  lcuStatus = null,
+  lcuOptions = null,
+  onSyncOwnLcuProfile = null
 }) {
   const isPro = license?.isPro;
   const [region, setRegion] = useState('tr1');
@@ -56,13 +59,18 @@ export default function LolTracker({
   const [pngDone, setPngDone] = useState(false);
   const [discordSent, setDiscordSent] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
-  const [lcuStatus, setLcuStatus] = useState(null);
-  const [autoRunes, setAutoRunes] = useState(true);
-  const [autoSpells, setAutoSpells] = useState(true);
-  const [autoAccept, setAutoAccept] = useState(true);
   const [manualApplyMsg, setManualApplyMsg] = useState('');
   const [chatSentMsg, setChatSentMsg] = useState('');
   const [scanning, setScanning] = useState(false);
+
+  const autoRunes = lcuOptions?.autoRunes ?? true;
+  const setAutoRunes = lcuOptions?.setAutoRunes || (() => {});
+  const autoSpells = lcuOptions?.autoSpells ?? true;
+  const setAutoSpells = lcuOptions?.setAutoSpells || (() => {});
+  const autoAccept = lcuOptions?.autoAccept ?? true;
+  const setAutoAccept = lcuOptions?.setAutoAccept || (() => {});
+  const autoSwitch = lcuOptions?.autoSwitch ?? true;
+  const setAutoSwitch = lcuOptions?.setAutoSwitch || (() => {});
 
   const handleSendDamageToChat = async (side) => {
     const cs = lcuStatus?.champSelect;
@@ -85,28 +93,12 @@ export default function LolTracker({
     }
   };
 
-  // Automatic 2.5-second Blitz.gg-style LoL Client Polling (Auto-Rune, Auto-Spell, Auto-Accept!)
+  // Sync lastImport banner when background LCU polling auto-applies runes
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.electronAPI?.lolLcuPoll) return;
-    let active = true;
-    const poll = async () => {
-      try {
-        const res = await window.electronAPI.lolLcuPoll({ autoRunes, autoSpells, autoAccept });
-        if (active && res) {
-          setLcuStatus(res);
-          if (res.lastImport?.ok) {
-            setManualApplyMsg(res.lastImport.message);
-          }
-        }
-      } catch (_) {}
-    };
-    poll();
-    const id = setInterval(poll, 2500);
-    return () => {
-      active = false;
-      clearInterval(id);
-    };
-  }, [autoRunes, autoSpells, autoAccept]);
+    if (lcuStatus?.lastImport?.ok) {
+      setManualApplyMsg(lcuStatus.lastImport.message);
+    }
+  }, [lcuStatus?.lastImport?.ok, lcuStatus?.lastImport?.message]);
 
   const handleManualApplyRunes = async () => {
     if (!window.electronAPI?.lolLcuApplyRunes || !lcuStatus?.champSelect?.championId) return;
@@ -129,8 +121,8 @@ export default function LolTracker({
 
   const quickSearches = ['Faker#T1', 'Caps#G2', 'Chovy#GEN', 'Closer#BBL'];
 
-  const currentRank = playerData?.currentRank || { tier: 'Challenger', lp: 840, wins: 154, losses: 98, winRate: 61.1 };
-  const stats = playerData?.stats || { kda: '4.2:1', csPerMin: 8.8, killParticipation: 64, avgDamage: '22.400' };
+  const currentRank = playerData?.currentRank || { tier: '—', lp: 0, wins: 0, losses: 0, winRate: 0 };
+  const stats = playerData?.stats || { kda: '—', csPerMin: '—', killParticipation: 0, avgDamage: '—' };
   const topChamps = playerData?.topChampions || [];
   const allMatches = playerData?.recentMatches || [];
   const coaching = playerData?.bozkurtCoaching || null;
@@ -337,7 +329,7 @@ export default function LolTracker({
             </div>
           </div>
 
-          {/* Toggles: Oto Rün | Oto Büyü | Oto Maç Kabul */}
+          {/* Toggles: Oto Rün | Oto Büyü | Oto Maç Kabul | Oto Maç Geçişi */}
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
             <button
               type="button"
@@ -366,6 +358,25 @@ export default function LolTracker({
             >
               Oto Kabul: {autoAccept ? 'AÇIK' : 'KAPALI'}
             </button>
+            <button
+              type="button"
+              onClick={() => setAutoSwitch(!autoSwitch)}
+              title="Maç/şampiyon seçimi algılandığında uygulamayı otomatik LoL ekranına geçirir"
+              className={`px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+                autoSwitch ? 'bg-purple-500/20 border-purple-400 text-purple-300' : 'bg-black/40 border-white/10 text-slate-400'
+              }`}
+            >
+              Oto Geçiş: {autoSwitch ? 'AÇIK' : 'KAPALI'}
+            </button>
+            {lcuStatus?.running && onSyncOwnLcuProfile && (
+              <button
+                type="button"
+                onClick={onSyncOwnLcuProfile}
+                className="px-3 py-1.5 rounded-lg border bg-white/10 hover:bg-white/20 border-white/20 text-white transition cursor-pointer"
+              >
+                ↻ Kendi Hesabımı Çek
+              </button>
+            )}
           </div>
         </div>
 
@@ -597,15 +608,72 @@ export default function LolTracker({
 
           {playerData?.isRealLive ? (
             <span className="text-[11px] text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full">
-              ● Canlı Riot LoL Verisi
+              {playerData.source === 'LCU_CLIENT' ? '● Canlı LoL İstemcisi (Anahtarsız)' : '● Canlı Riot LoL Verisi'}
+            </span>
+          ) : playerData ? (
+            <span className="text-[11px] text-amber-300 font-bold bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 rounded-full">
+              {playerData.isShowcaseDemo ? '● Örnek Vitrin Profili (Demo)' : '● Canlı Riot API Bekleniyor'}
             </span>
           ) : (
-            <span className="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full">
-              Canlı LoL için Ayarlar → Riot API (RGAPI)
+            <span className="text-[11px] text-slate-400 bg-white/5 border border-white/10 px-2.5 py-0.5 rounded-full">
+              Sihirdar Aramak İçin Riot ID Gir
             </span>
           )}
         </div>
       </div>
+
+      {/* Honest Warning Banner when Riot LoL API key is missing/expired or player is showcase demo */}
+      {!isLoading && playerData && !playerData.isRealLive && (
+        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-100">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-amber-300">
+                {playerData.isShowcaseDemo ? 'Örnek Vitrin Verisi Gösteriliyor:' : 'Gerçek Riot LoL Verisi Alınamadı:'}
+              </strong>{' '}
+              <span>{playerData.errorMessage}</span>
+            </div>
+          </div>
+          <a
+            href="https://developer.riotgames.com/"
+            target="_blank"
+            rel="noreferrer"
+            className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-[11px] whitespace-nowrap text-center transition"
+          >
+            Riot API Key Al →
+          </a>
+        </div>
+      )}
+
+      {/* Empty Search Prompt before any summoner is searched */}
+      {(!activeTab || activeTab === 'overview') && !isLoading && !playerData && (
+        <div className="glass-card p-8 rounded-2xl border border-lol-gold/25 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-lol-gold/15 border border-lol-gold/30 flex items-center justify-center mx-auto text-lol-gold">
+            <Swords className="w-7 h-7" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-xl font-black text-white">League of Legends Sihirdar Sorgula</h2>
+            <p className="text-xs text-slate-400 max-w-md mx-auto">
+              Yukarıdaki kutuya gerçek Riot ID&apos;ni (örn: <span className="font-mono text-lol-gold">Nick#TR1</span>) yazıp sunucu bölgesini seç, veya aşağıdaki örnek esporculardan birini incele.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {quickSearches.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => {
+                  setSearchQuery(tag);
+                  onSearch(tag, region);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-lol-gold/15 hover:bg-lol-gold/25 border border-lol-gold/30 text-lol-gold font-bold text-xs transition cursor-pointer"
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Shimmer Loading State */}
       {isLoading && (
@@ -619,7 +687,7 @@ export default function LolTracker({
       )}
 
       {/* OVERVIEW TAB */}
-      {(!activeTab || activeTab === 'overview') && !isLoading && (
+      {(!activeTab || activeTab === 'overview') && !isLoading && playerData && (
         <div className="space-y-6">
           {/* Summoner Hero Banner */}
           <div className="relative overflow-hidden rounded-2xl border border-lol-gold/25 bg-gradient-to-r from-[#0d1624] via-[#101e30] to-[#1a150b] p-6 shadow-2xl space-y-5">
@@ -671,13 +739,13 @@ export default function LolTracker({
                     className="w-20 h-20 rounded-2xl border-2 border-lol-gold shadow-[0_0_20px_rgba(200,170,110,0.35)] object-cover bg-slate-800"
                   />
                   <span className="absolute -bottom-2 -right-2 bg-slate-950 border border-lol-gold/40 text-[10px] font-black px-2 py-0.5 rounded-full text-lol-gold">
-                    {playerData?.level || 300}
+                    {playerData?.level || '—'}
                   </span>
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-2xl font-black text-white">{playerData?.name || 'Faker'}</h2>
-                    <span className="text-slate-400 text-sm font-semibold">#{playerData?.tag || 'T1'}</span>
+                    <h2 className="text-2xl font-black text-white">{playerData?.name || 'Sihirdar'}</h2>
+                    <span className="text-slate-400 text-sm font-semibold">#{playerData?.tag || 'TR1'}</span>
                     <span className="text-[10px] bg-lol-blue/20 text-lol-blue border border-lol-blue/30 px-2 py-0.5 rounded-md font-bold uppercase">
                       {playerData?.region || region.toUpperCase()}
                     </span>
@@ -691,11 +759,11 @@ export default function LolTracker({
 
               <div className="flex items-center gap-4 bg-black/50 border border-lol-gold/35 px-5 py-3 rounded-2xl">
                 <div className="w-12 h-12 rounded-xl bg-lol-gold/20 flex items-center justify-center text-lol-gold font-black text-xl border border-lol-gold/40">
-                  {currentRank.tier ? currentRank.tier.charAt(0) : 'C'}
+                  {currentRank.tier ? currentRank.tier.charAt(0) : '?'}
                 </div>
                 <div>
                   <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Lig Kademesi</div>
-                  <div className="text-lg font-black text-lol-gold">{currentRank.tier || 'Challenger'}</div>
+                  <div className="text-lg font-black text-lol-gold">{currentRank.tier || 'Unranked'}</div>
                   <div className="text-xs text-lol-blue font-bold">{currentRank.lp || 0} LP</div>
                 </div>
               </div>

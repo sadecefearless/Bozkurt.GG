@@ -16,7 +16,8 @@ import {
   Flame,
   Shield
 } from 'lucide-react';
-import { MOCK_APEX_PLAYERS, generateDynamicApexPlayer } from '../services/multiGameData';
+import { MOCK_APEX_PLAYERS } from '../services/multiGameData';
+import { fetchGameTrackerProfile } from '../services/api';
 
 const APEX_PLATFORMS = [
   { id: 'ea', label: 'EA / Origin', placeholder: 'Enter Origin / EA ID (örn: ZIP_Exguze, ImperialHal)...' },
@@ -80,11 +81,12 @@ function enrichApexProfile(raw, platformLabel = 'EA') {
     }
   ];
 
-  const sessions = raw.sessions || [
-    { ago: '8 minutes ago', legend: mainLeg, mode: 'Battle Royale', rp: rpNum.toLocaleString(), level, kills: Math.max(4, Math.round(totalKills * 0.015)), damage: Math.max(1800, Math.round(totalDmg * 0.02)), wins: Math.max(1, Math.round(totalWins * 0.012)) },
-    { ago: '2 weeks ago', legend: 'Wattson', mode: 'Battle Royale', rp: Math.max(1000, rpNum - 1336).toLocaleString(), level: Math.max(1, level - 2), kills: 14, damage: 4920, wins: 1 },
-    { ago: '3 weeks ago', legend: mainLeg, mode: 'Battle Royale', rp: peakRp.toLocaleString(), level: Math.max(1, level - 8), kills: 22, damage: 7840, wins: 2 }
-  ];
+  const sessions = Array.isArray(raw.sessions)
+    ? raw.sessions
+    : [
+        { ago: '8 minutes ago', legend: mainLeg, mode: 'Battle Royale', rp: rpNum.toLocaleString(), level, kills: Math.max(4, Math.round(totalKills * 0.015)), damage: Math.max(1800, Math.round(totalDmg * 0.02)), wins: Math.max(1, Math.round(totalWins * 0.012)) },
+        { ago: '2 weeks ago', legend: 'Wattson', mode: 'Battle Royale', rp: Math.max(1000, rpNum - 1336).toLocaleString(), level: Math.max(1, level - 2), kills: 14, damage: 4920, wins: 1 }
+      ];
 
   const rpTrend = raw.rpTrend || [
     Math.max(1200, rpNum - 2400),
@@ -205,31 +207,43 @@ export default function ApexTracker() {
   const [platform, setPlatform] = useState('ea');
   const [query, setQuery] = useState('');
   const [player, setPlayer] = useState(null);
+  const [apiNotice, setApiNotice] = useState('');
   const [subTab, setSubTab] = useState('overview');
   const [isLoading, setIsLoading] = useState(false);
   const [isFav, setIsFav] = useState(false);
 
-  const runSearch = (rawQuery, selectedPlat = platform) => {
+  const runSearch = async (rawQuery, selectedPlat = platform) => {
     const clean = (rawQuery || '').trim();
     if (!clean) return;
     setIsLoading(true);
+    setApiNotice('');
     setSubTab('overview');
-    setTimeout(() => {
-      const q = clean.toLowerCase();
-      const preset = APEX_PRESETS[q];
-      const leaderMatch = APEX_TOP_LEADERS.find((l) => l.name.toLowerCase() === q);
-      const platLabel = selectedPlat === 'steam' ? 'STEAM' : selectedPlat === 'ea' ? 'EA' : selectedPlat.toUpperCase();
-      if (preset) {
-        setPlayer(enrichApexProfile(preset, platLabel));
-      } else if (leaderMatch) {
-        setPlayer(enrichApexProfile(leaderMatch.profile, platLabel));
-      } else if (MOCK_APEX_PLAYERS[q]) {
-        setPlayer(enrichApexProfile(MOCK_APEX_PLAYERS[q], platLabel));
-      } else {
-        setPlayer(enrichApexProfile(generateDynamicApexPlayer(clean), platLabel));
-      }
+    const platLabel = selectedPlat === 'steam' ? 'STEAM' : selectedPlat === 'ea' ? 'EA' : selectedPlat.toUpperCase();
+
+    const live = await fetchGameTrackerProfile('apex', clean, platLabel);
+    if (live?.isRealLive) {
+      setPlayer({ ...enrichApexProfile(live, platLabel), isRealLive: true });
       setIsLoading(false);
-    }, 280);
+      return;
+    }
+
+    const q = clean.toLowerCase();
+    const preset = APEX_PRESETS[q];
+    const leaderMatch = APEX_TOP_LEADERS.find((l) => l.name.toLowerCase() === q);
+    if (preset) {
+      setPlayer({ ...enrichApexProfile(preset, platLabel), isRealLive: false });
+      setApiNotice(live?.error || 'Canlı Apex API için Vercel sunucusunda APEX_API_KEY tanımlı olmalıdır (örnek pro vitrini gösteriliyor).');
+    } else if (leaderMatch) {
+      setPlayer({ ...enrichApexProfile(leaderMatch.profile, platLabel), isRealLive: false });
+      setApiNotice(live?.error || 'Canlı Apex API için Vercel sunucusunda APEX_API_KEY tanımlı olmalıdır (örnek pro vitrini gösteriliyor).');
+    } else if (MOCK_APEX_PLAYERS[q]) {
+      setPlayer({ ...enrichApexProfile(MOCK_APEX_PLAYERS[q], platLabel), isRealLive: false });
+      setApiNotice(live?.error || 'Canlı Apex API için Vercel sunucusunda APEX_API_KEY tanımlı olmalıdır (örnek pro vitrini gösteriliyor).');
+    } else {
+      setPlayer(null);
+      setApiNotice(live?.error || `${clean} için canlı Apex verisi alınamadı. Gerçek veri için Vercel sunucusunda APEX_API_KEY gereklidir.`);
+    }
+    setIsLoading(false);
   };
 
   const handleSearch = (e) => {
@@ -266,6 +280,11 @@ export default function ApexTracker() {
 
   return (
     <div className="space-y-6 select-none font-sans animate-fade-in">
+      {apiNotice && (
+        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+          <strong className="text-amber-300">Bilgi:</strong> {apiNotice}
+        </div>
+      )}
       {/* LANDING VIEW when no player loaded */}
       {!player && !isLoading && (
         <>
@@ -515,6 +534,13 @@ export default function ApexTracker() {
                   {subTab === t.id && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-val-red" />}
                 </button>
               ))}
+              <span className={`ml-auto text-[10px] px-2.5 py-0.5 rounded-full font-bold border whitespace-nowrap ${
+                player.isRealLive
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  : 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+              }`}>
+                {player.isRealLive ? '● Canlı Apex API' : '● Beta / Örnek Vitrin Verisi'}
+              </span>
             </div>
           </div>
 
@@ -672,7 +698,7 @@ export default function ApexTracker() {
               )}
 
               {/* Recent Matches / Session Overview (Screenshot 3!) */}
-              {(subTab === 'overview' || subTab === 'matches') && (
+              {(subTab === 'overview' || subTab === 'matches') && player.sessions?.length > 0 && (
                 <div className="rounded-2xl bg-[#16181d] border border-white/10 overflow-hidden shadow-xl">
                   <div className="px-5 py-3.5 bg-[#121418] border-b border-white/5 flex items-center justify-between">
                     <h3 className="text-base font-black text-white">Recent Matches</h3>

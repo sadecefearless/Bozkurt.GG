@@ -11,26 +11,29 @@ import {
   Shield,
   Gauge
 } from 'lucide-react';
-import { MOCK_ROCKET_PLAYERS, generateDynamicRocketPlayer } from '../services/multiGameData';
+import { MOCK_ROCKET_PLAYERS } from '../services/multiGameData';
 
 export default function RocketLeagueTracker() {
   const [query, setQuery] = useState('squishymuffinz');
   const [player, setPlayer] = useState(MOCK_ROCKET_PLAYERS['squishymuffinz']);
+  const [apiNotice, setApiNotice] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSearch = (e) => {
     e.preventDefault();
     if (!query.trim()) return;
     setIsLoading(true);
+    setApiNotice('');
     setTimeout(() => {
       const q = query.trim().toLowerCase();
       if (MOCK_ROCKET_PLAYERS[q]) {
         setPlayer(MOCK_ROCKET_PLAYERS[q]);
       } else {
-        setPlayer(generateDynamicRocketPlayer(query));
+        setPlayer(null);
+        setApiNotice('Rocket League (Psyonix/Epic) için herkese açık resmi API sağlanmadığından kişisel hesap verisi çekilemiyor. Yalnızca örnek pro vitrini görüntülenebilir.');
       }
       setIsLoading(false);
-    }, 400);
+    }, 250);
   };
 
   const quickPicks = ['squishymuffinz', 'zen', 'daniel', 'vatira'];
@@ -68,7 +71,8 @@ export default function RocketLeagueTracker() {
                 key={p}
                 onClick={() => {
                   setQuery(p);
-                  setPlayer(MOCK_ROCKET_PLAYERS[p] || generateDynamicRocketPlayer(p));
+                  setApiNotice('');
+                  setPlayer(MOCK_ROCKET_PLAYERS[p]);
                 }}
                 className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/5 transition text-[11px]"
               >
@@ -78,6 +82,12 @@ export default function RocketLeagueTracker() {
           </div>
         </div>
       </div>
+
+      {apiNotice && (
+        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+          <strong className="text-amber-300">Bilgi:</strong> {apiNotice}
+        </div>
+      )}
 
       {player && (
         <>
@@ -91,10 +101,13 @@ export default function RocketLeagueTracker() {
                   <Gauge className="w-10 h-10 text-cyan-400 animate-pulse" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-3 mb-1">
+                  <div className="flex items-center gap-3 mb-1 flex-wrap">
                     <h2 className="text-2xl font-black text-white">{player.name}</h2>
                     <span className="text-xs px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold">
                       {player.platform}
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500/10 text-amber-300 border border-amber-500/25">
+                      ● Beta / Örnek Vitrin Verisi
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-slate-300">

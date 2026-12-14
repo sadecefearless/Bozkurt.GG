@@ -1,22 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import HeaderNav from './components/HeaderNav';
 import Sidebar from './components/Sidebar';
 import MobileBottomNav from './components/MobileBottomNav';
-import ValorantTracker from './components/ValorantTracker';
-import LolTracker from './components/LolTracker';
-import Cs2Tracker from './components/Cs2Tracker';
-import FortniteTracker from './components/FortniteTracker';
-import ApexTracker from './components/ApexTracker';
-import RocketLeagueTracker from './components/RocketLeagueTracker';
-import PremiumView from './components/PremiumView';
-import ValorantMapsView from './components/ValorantMapsView';
 import HomeHubView from './components/HomeHubView';
-import DownloadView from './components/DownloadView';
-import SettingsModal from './components/SettingsModal';
-import LicenseGate from './components/LicenseGate';
-import LegalModal from './components/LegalModal';
 import ErrorBoundary from './components/ErrorBoundary';
-import { getValorantPlayer, getLolPlayer, getLiveValorantLobby } from './services/api';
+
+const ValorantTracker = lazy(() => import('./components/ValorantTracker'));
+const LolTracker = lazy(() => import('./components/LolTracker'));
+const Cs2Tracker = lazy(() => import('./components/Cs2Tracker'));
+const FortniteTracker = lazy(() => import('./components/FortniteTracker'));
+const ApexTracker = lazy(() => import('./components/ApexTracker'));
+const RocketLeagueTracker = lazy(() => import('./components/RocketLeagueTracker'));
+const PremiumView = lazy(() => import('./components/PremiumView'));
+const ValorantMapsView = lazy(() => import('./components/ValorantMapsView'));
+const DownloadView = lazy(() => import('./components/DownloadView'));
+const SettingsModal = lazy(() => import('./components/SettingsModal'));
+const LicenseGate = lazy(() => import('./components/LicenseGate'));
+const LegalModal = lazy(() => import('./components/LegalModal'));
+
+function PageLoader() {
+  return (
+    <div className="space-y-4 p-4 animate-fade-in">
+      <div className="h-44 rounded-2xl skeleton-shimmer" />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="h-56 rounded-2xl skeleton-shimmer" />
+        <div className="lg:col-span-2 h-56 rounded-2xl skeleton-shimmer" />
+      </div>
+    </div>
+  );
+}
+import { getValorantPlayer, getLolPlayer, getLiveValorantLobby, buildLolCoaching } from './services/api';
 import {
   getFreeTierInfo,
   getInitialLicenseState,
@@ -68,6 +81,142 @@ export default function App() {
   const [lolQuery, setLolQuery] = useState('');
   const [lolPlayer, setLolPlayer] = useState(null);
   const [isLolLoading, setIsLolLoading] = useState(false);
+
+  // Global Blitz.gg-style LoL LCU Background Companion State
+  const [lolLcuStatus, setLolLcuStatus] = useState(null);
+  const [lolAutoRunes, setLolAutoRunes] = useState(() => localStorage.getItem('bozkurt_lol_auto_runes') !== '0');
+  const [lolAutoSpells, setLolAutoSpells] = useState(() => localStorage.getItem('bozkurt_lol_auto_spells') !== '0');
+  const [lolAutoAccept, setLolAutoAccept] = useState(() => localStorage.getItem('bozkurt_lol_auto_accept') !== '0');
+  const [lolAutoSwitch, setLolAutoSwitch] = useState(() => localStorage.getItem('bozkurt_lol_auto_switch') !== '0');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bozkurt_lol_auto_runes', lolAutoRunes ? '1' : '0');
+      localStorage.setItem('bozkurt_lol_auto_spells', lolAutoSpells ? '1' : '0');
+      localStorage.setItem('bozkurt_lol_auto_accept', lolAutoAccept ? '1' : '0');
+      localStorage.setItem('bozkurt_lol_auto_switch', lolAutoSwitch ? '1' : '0');
+    } catch (_) {}
+  }, [lolAutoRunes, lolAutoSpells, lolAutoAccept, lolAutoSwitch]);
+
+  const syncOwnLolProfileFromLcu = async () => {
+    if (!window.electronAPI?.lolLcuGetProfile) return null;
+    try {
+      const res = await window.electronAPI.lolLcuGetProfile();
+      if (res?.ok && res?.profile) {
+        const p = res.profile;
+        const enriched = {
+          ...p,
+          bozkurtCoaching: buildLolCoaching({
+            kdaVal: p.stats?.kdaNum || 0,
+            csPerMin: p.stats?.csPerMin || 0,
+            kp: p.stats?.killParticipation || 0,
+            winRate: p.currentRank?.winRate || 0,
+            topChamp: p.topChampions?.[0]
+          })
+        };
+        setLolPlayer(enriched);
+        setLolQuery(`${p.name}#${p.tag}`);
+        return enriched;
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  const prevLolPhaseRef = React.useRef('OFFLINE');
+  const lcuProfileSyncedRef = React.useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.electronAPI?.lolLcuPoll) return;
+    let active = true;
+
+    const poll = async () => {
+      try {
+        const res = await window.electronAPI.lolLcuPoll({
+          autoRunes: lolAutoRunes,
+          autoSpells: lolAutoSpells,
+          autoAccept: lolAutoAccept
+        });
+        if (!active || !res) return;
+        setLolLcuStatus(res);
+
+        const prevPhase = prevLolPhaseRef.current;
+        const nextPhase = res.phase || 'OFFLINE';
+        prevLolPhaseRef.current = nextPhase;
+
+        if (!res.running) {
+          lcuProfileSyncedRef.current = false;
+          return;
+        }
+
+        // Auto-fetch logged-in player's OWN real rank, champions & matches directly from LoL client (ZERO API key!)
+        if (!lcuProfileSyncedRef.current) {
+          lcuProfileSyncedRef.current = true;
+          syncOwnLolProfileFromLcu();
+        }
+
+        // Match Found (ReadyCheck)
+        if (nextPhase === 'ReadyCheck' && prevPhase !== 'ReadyCheck') {
+          window.electronAPI.notifyDesktop?.({
+            title: '🐺 BOZKURT.GG • Maç Bulundu!',
+            body: lolAutoAccept
+              ? 'Maç otomatik kabul edildi — şampiyon seçimine hazırlan!'
+              : 'LoL eşleşmen hazır!'
+          });
+        }
+
+        // Champ Select Detected -> Auto-Switch straight to LoL Blitz Mode!
+        if (nextPhase === 'ChampSelect' && prevPhase !== 'ChampSelect') {
+          if (lolAutoSwitch) {
+            setActiveView('game');
+            setActiveGame('lol');
+            setActiveTab('overview');
+          }
+          window.electronAPI.notifyDesktop?.({
+            title: '⚔️ Şampiyon Seçimi Algılandı!',
+            body: 'Şampiyonunu seçtiğinde rün, sihirdar büyüsü ve eşya dizilimi otomatik aktarılacak.'
+          });
+        }
+
+        // Live In-Game Detected -> Auto-Switch & Sync Alt+B Overlay
+        if (nextPhase === 'InProgress') {
+          if (prevPhase !== 'InProgress' && lolAutoSwitch) {
+            setActiveView('game');
+            setActiveGame('lol');
+            setActiveTab('overview');
+          }
+          if (res.liveGame) {
+            const me = (res.liveGame.myTeam || []).find((p) => p.isMe);
+            if (me) {
+              window.electronAPI.updateOverlay?.({
+                name: res.summonerName || 'BOZKURT.GG',
+                tag: res.summonerTag || 'TR1',
+                rank: `${me.championName} • ${res.liveGame.gameTime}`,
+                rr: me.cs || 0,
+                wins: me.kills || 0,
+                losses: me.deaths || 0,
+                kd: `${me.kills}/${me.deaths}/${me.assists}`,
+                rankIcon: me.championIcon || ''
+              });
+            }
+          }
+        }
+
+        // Post-Game -> refresh own LCU match history automatically
+        if ((nextPhase === 'EndOfGame' || nextPhase === 'None') && prevPhase === 'InProgress') {
+          setTimeout(() => {
+            if (active) syncOwnLolProfileFromLcu();
+          }, 2500);
+        }
+      } catch (_) {}
+    };
+
+    poll();
+    const id = setInterval(poll, 2500);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, [lolAutoRunes, lolAutoSpells, lolAutoAccept, lolAutoSwitch]);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
@@ -170,16 +319,18 @@ export default function App() {
   };
 
   const loadLolPlayer = async (query, region = 'tr1') => {
+    const raw = String(query || '').trim();
+    if (!raw) return;
     setIsLolLoading(true);
-    const parts = query.split('#');
-    const name = (parts[0] || 'Faker').trim();
+    const parts = raw.split('#');
+    const name = parts[0].trim();
     const tag = (parts[1] || 'TR1').trim();
     const apiKey = localStorage.getItem('riot_api_key');
     const data = await getLolPlayer(name, tag, apiKey, region);
     setLolPlayer(data);
     setIsLolLoading(false);
 
-    if (data && data.name) {
+    if (data && data.name && data.isRealLive) {
       try {
         const key = 'bozkurt_lol_recent_v1';
         const existing = JSON.parse(localStorage.getItem(key) || '[]');
@@ -236,6 +387,18 @@ export default function App() {
             isLoading={isLolLoading}
             license={license}
             onOpenUpgrade={() => setActiveView('premium')}
+            lcuStatus={lolLcuStatus}
+            lcuOptions={{
+              autoRunes: lolAutoRunes,
+              setAutoRunes: setLolAutoRunes,
+              autoSpells: lolAutoSpells,
+              setAutoSpells: setLolAutoSpells,
+              autoAccept: lolAutoAccept,
+              setAutoAccept: setLolAutoAccept,
+              autoSwitch: lolAutoSwitch,
+              setAutoSwitch: setLolAutoSwitch
+            }}
+            onSyncOwnLcuProfile={syncOwnLolProfileFromLcu}
           />
         );
       case 'cs2':
@@ -286,10 +449,15 @@ export default function App() {
         onOpenCommandSearch={() => setIsCommandOpen(true)}
         onQuickSearch={(q) => {
           setActiveView('game');
-          setActiveGame('valorant');
           setActiveTab('overview');
-          setValQuery(q);
-          loadValorantPlayer(q, 'tr');
+          if (activeGame === 'lol') {
+            setLolQuery(q);
+            loadLolPlayer(q, 'tr1');
+          } else {
+            setActiveGame('valorant');
+            setValQuery(q);
+            loadValorantPlayer(q, 'tr');
+          }
         }}
       />
 
@@ -345,25 +513,31 @@ export default function App() {
       ) : activeView === 'download' ? (
         <main className="flex-1 overflow-y-auto p-6 sm:p-10 pb-24 lg:pb-10 bg-gradient-to-b from-[#090d15] via-[#07090e] to-[#04060a]">
           <ErrorBoundary>
-            <DownloadView
-              onBackHome={() => setActiveView('home')}
-              onOpenPremium={() => setActiveView('premium')}
-            />
+            <Suspense fallback={<PageLoader />}>
+              <DownloadView
+                onBackHome={() => setActiveView('home')}
+                onOpenPremium={() => setActiveView('premium')}
+              />
+            </Suspense>
           </ErrorBoundary>
         </main>
       ) : activeView === 'premium' ? (
         <main className="flex-1 overflow-y-auto p-6 sm:p-10 bg-gradient-to-b from-[#090d15] via-[#07090e] to-[#04060a]">
           <ErrorBoundary>
-            <PremiumView
-              license={license}
-              onActivatePro={handleActivatePro}
-            />
+            <Suspense fallback={<PageLoader />}>
+              <PremiumView
+                license={license}
+                onActivatePro={handleActivatePro}
+              />
+            </Suspense>
           </ErrorBoundary>
         </main>
       ) : activeView === 'maps' ? (
         <main className="flex-1 overflow-y-auto p-6 sm:p-10 bg-gradient-to-b from-[#090d15] via-[#07090e] to-[#04060a]">
           <ErrorBoundary>
-            <ValorantMapsView />
+            <Suspense fallback={<PageLoader />}>
+              <ValorantMapsView />
+            </Suspense>
           </ErrorBoundary>
         </main>
       ) : (
@@ -385,7 +559,9 @@ export default function App() {
           <main className="flex-1 overflow-y-auto p-3 sm:p-6 pb-24 lg:pb-6 bg-gradient-to-br from-[#07090e] via-[#0b0e14] to-[#0d131d]">
             <div className="max-w-6xl mx-auto">
               <ErrorBoundary>
-                {renderActiveGameContent()}
+                <Suspense fallback={<PageLoader />}>
+                  {renderActiveGameContent()}
+                </Suspense>
               </ErrorBoundary>
 
               {/* Legal Footer & Official Riot Games Disclaimer */}
@@ -514,42 +690,52 @@ export default function App() {
       )}
 
       {/* Settings Modal */}
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        license={license}
-        isAdminUnlocked={false}
-        onDeactivateLicense={handleDeactivate}
-      />
+      {isSettingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={isSettingsOpen}
+            onClose={() => setIsSettingsOpen(false)}
+            license={license}
+            isAdminUnlocked={false}
+            onDeactivateLicense={handleDeactivate}
+          />
+        </Suspense>
+      )}
 
       {/* Legal & Privacy Policy Modal (Play Store & App Store Ready) */}
-      <LegalModal
-        isOpen={legalModal.open}
-        initialTab={legalModal.tab}
-        onClose={() => setLegalModal((prev) => ({ ...prev, open: false }))}
-      />
+      {legalModal.open && (
+        <Suspense fallback={null}>
+          <LegalModal
+            isOpen={legalModal.open}
+            initialTab={legalModal.tab}
+            onClose={() => setLegalModal((prev) => ({ ...prev, open: false }))}
+          />
+        </Suspense>
+      )}
 
       {/* Upgrade / License Modal (Freemium Gate & 3-Day Trial Expiry Prompt) */}
       {isUpgradeModalOpen && (
-        <LicenseGate
-          isModal={true}
-          trialExpiredNotice={trialExpiredNotice}
-          onActivate={(lic) => {
-            setTrialExpiredNotice(false);
-            markTrialExpiredPrompted();
-            handleActivatePro(lic);
-          }}
-          onSkipToFree={() => {
-            markTrialExpiredPrompted();
-            setTrialExpiredNotice(false);
-            setIsUpgradeModalOpen(false);
-          }}
-          onClose={() => {
-            if (trialExpiredNotice) markTrialExpiredPrompted();
-            setTrialExpiredNotice(false);
-            setIsUpgradeModalOpen(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <LicenseGate
+            isModal={true}
+            trialExpiredNotice={trialExpiredNotice}
+            onActivate={(lic) => {
+              setTrialExpiredNotice(false);
+              markTrialExpiredPrompted();
+              handleActivatePro(lic);
+            }}
+            onSkipToFree={() => {
+              markTrialExpiredPrompted();
+              setTrialExpiredNotice(false);
+              setIsUpgradeModalOpen(false);
+            }}
+            onClose={() => {
+              if (trialExpiredNotice) markTrialExpiredPrompted();
+              setTrialExpiredNotice(false);
+              setIsUpgradeModalOpen(false);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Ctrl + K Quick Spotlight Player Search Modal */}
@@ -566,11 +752,17 @@ export default function App() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!commandInput.trim()) return;
+                const q = commandInput.trim();
                 setActiveView('game');
-                setActiveGame('valorant');
                 setActiveTab('overview');
-                setValQuery(commandInput.trim());
-                loadValorantPlayer(commandInput.trim(), 'tr');
+                if (activeGame === 'lol') {
+                  setLolQuery(q);
+                  loadLolPlayer(q, 'tr1');
+                } else {
+                  setActiveGame('valorant');
+                  setValQuery(q);
+                  loadValorantPlayer(q, 'tr');
+                }
                 setCommandInput('');
                 setIsCommandOpen(false);
               }}

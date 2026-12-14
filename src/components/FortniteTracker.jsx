@@ -10,26 +10,35 @@ import {
   Zap,
   Users
 } from 'lucide-react';
-import { MOCK_FORTNITE_PLAYERS, generateDynamicFortnitePlayer } from '../services/multiGameData';
+import { MOCK_FORTNITE_PLAYERS } from '../services/multiGameData';
+import { fetchGameTrackerProfile } from '../services/api';
 
 export default function FortniteTracker() {
   const [query, setQuery] = useState('ninja');
-  const [player, setPlayer] = useState(MOCK_FORTNITE_PLAYERS['ninja']);
+  const [player, setPlayer] = useState({ ...MOCK_FORTNITE_PLAYERS['ninja'], isRealLive: false });
+  const [apiNotice, setApiNotice] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSearch = (e) => {
+  const handleSearch = async (e) => {
     e.preventDefault();
     if (!query.trim()) return;
     setIsLoading(true);
-    setTimeout(() => {
-      const q = query.trim().toLowerCase();
-      if (MOCK_FORTNITE_PLAYERS[q]) {
-        setPlayer(MOCK_FORTNITE_PLAYERS[q]);
-      } else {
-        setPlayer(generateDynamicFortnitePlayer(query));
-      }
+    setApiNotice('');
+    const live = await fetchGameTrackerProfile('fortnite', query.trim(), 'EPIC');
+    if (live?.isRealLive) {
+      setPlayer({ ...live, isRealLive: true });
       setIsLoading(false);
-    }, 400);
+      return;
+    }
+    const q = query.trim().toLowerCase();
+    if (MOCK_FORTNITE_PLAYERS[q]) {
+      setPlayer({ ...MOCK_FORTNITE_PLAYERS[q], isRealLive: false });
+      setApiNotice(live?.error || 'Canlı Fortnite verisi için Vercel sunucusunda FORTNITE_API_KEY tanımlı olmalıdır (örnek pro vitrini gösteriliyor).');
+    } else {
+      setPlayer(null);
+      setApiNotice(live?.error || `${query.trim()} için canlı Fortnite verisi alınamadı. Gerçek veri için FORTNITE_API_KEY gereklidir.`);
+    }
+    setIsLoading(false);
   };
 
   const quickPicks = ['ninja', 'mongraal', 'bugha', 'clix'];
@@ -67,7 +76,8 @@ export default function FortniteTracker() {
                 key={p}
                 onClick={() => {
                   setQuery(p);
-                  setPlayer(MOCK_FORTNITE_PLAYERS[p] || generateDynamicFortnitePlayer(p));
+                  setApiNotice('');
+                  setPlayer({ ...MOCK_FORTNITE_PLAYERS[p], isRealLive: false });
                 }}
                 className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/5 transition text-[11px]"
               >
@@ -77,6 +87,12 @@ export default function FortniteTracker() {
           </div>
         </div>
       </div>
+
+      {apiNotice && (
+        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+          <strong className="text-amber-300">Bilgi:</strong> {apiNotice}
+        </div>
+      )}
 
       {player && (
         <div className="space-y-6">
@@ -88,10 +104,17 @@ export default function FortniteTracker() {
                   FN
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-2xl font-black text-white">{player.name}</h2>
                     <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-md font-bold uppercase">
                       {player.platform}
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                      player.isRealLive
+                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                        : 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+                    }`}>
+                      {player.isRealLive ? '● Canlı Fortnite API' : '● Beta / Örnek Vitrin Verisi'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-1">

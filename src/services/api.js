@@ -1264,7 +1264,7 @@ function calcLolBozkurtScore({ kdaVal = 2.5, csPerMin = 6.5, kp = 55, winRate = 
   return Math.max(150, Math.min(1000, Math.round(kdaPart + csPart + kpPart + wrPart)));
 }
 
-function buildLolCoaching({ kdaVal, csPerMin, kp, winRate, topChamp }) {
+export function buildLolCoaching({ kdaVal, csPerMin, kp, winRate, topChamp }) {
   const score = calcLolBozkurtScore({ kdaVal, csPerMin, kp, winRate });
   const gradeInfo = getBozkurtGrade(score);
   const tips = [];
@@ -1289,9 +1289,9 @@ function buildLolCoaching({ kdaVal, csPerMin, kp, winRate, topChamp }) {
   return { score, gradeInfo, tips };
 }
 
-// Fetch LoL player stats (Supports REAL LIVE Riot LoL API via RGAPI key + official Data Dragon icons!)
+// Fetch LoL player stats (Routes through secure Vercel /api/riot proxy first — zero CORS & zero fake stats!)
 export async function getLolPlayer(username, tag = 'TR1', apiKey = null, region = 'tr1') {
-  const cleanName = (username || 'Faker').trim();
+  const cleanName = (username || '').trim();
   const cleanTag = (tag || 'TR1').trim();
   const query = `${cleanName.toLowerCase()}#${cleanTag.toLowerCase()}`;
   const effectiveRiotKey =
@@ -1300,8 +1300,48 @@ export async function getLolPlayer(username, tag = 'TR1', apiKey = null, region 
   const platform = (region || 'tr1').toLowerCase(); // tr1, euw1, na1, kr
   const routing = platform === 'na1' ? 'americas' : platform === 'kr' ? 'asia' : 'europe';
 
-  // 1. Attempt REAL LIVE Riot LoL API if RGAPI key is present
-  if (effectiveRiotKey.length > 10) {
+  if (!cleanName) {
+    return null;
+  }
+
+  let serverErrorCode = null;
+  let serverErrorMessage = null;
+
+  // 1. Primary path: Vercel Serverless Proxy (/api/riot) — works with server RIOT_API_KEY or optional X-Riot-Token
+  const backendBase = APP_CONFIG.BACKEND_URL;
+  const canTryProxy =
+    Boolean(backendBase) ||
+    (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.electronAPI?.isDesktop);
+
+  if (canTryProxy) {
+    try {
+      const proxyUrl = `${backendBase || ''}/api/riot?name=${encodeURIComponent(cleanName)}&tag=${encodeURIComponent(cleanTag)}&region=${encodeURIComponent(platform)}`;
+      const headers = effectiveRiotKey.length > 10 ? { 'X-Riot-Token': effectiveRiotKey } : {};
+      const proxyRes = await fetch(proxyUrl, { headers });
+      const contentType = proxyRes.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const json = await proxyRes.json();
+        if (json?.ok && json?.profile) {
+          const p = json.profile;
+          return {
+            ...p,
+            bozkurtCoaching: buildLolCoaching({
+              kdaVal: p.stats?.kdaNum || 0,
+              csPerMin: p.stats?.csPerMin || 0,
+              kp: p.stats?.killParticipation || 0,
+              winRate: p.currentRank?.winRate || 0,
+              topChamp: p.topChampions?.[0]
+            })
+          };
+        }
+        serverErrorCode = json?.errorCode || null;
+        serverErrorMessage = json?.error || null;
+      }
+    } catch (_) {}
+  }
+
+  // 2. Desktop / local fallback: Direct Riot LoL API if user provided an RGAPI key locally
+  if (effectiveRiotKey.length > 10 && (!serverErrorCode || serverErrorCode === 'NO_RIOT_KEY')) {
     try {
       const headers = { 'X-Riot-Token': effectiveRiotKey };
       const accRes = await fetch(
@@ -1311,23 +1351,27 @@ export async function getLolPlayer(username, tag = 'TR1', apiKey = null, region 
       if (accRes.ok) {
         const acc = await accRes.json();
         const puuid = acc.puuid;
-        const [sumRes, idsRes] = await Promise.allSettled([
+        const [sumRes, idsRes, leaguePuuidRes] = await Promise.allSettled([
           fetch(`https://${platform}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${puuid}`, { headers }).then((r) => (r.ok ? r.json() : null)),
-          fetch(`https://${routing}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=10`, { headers }).then((r) => (r.ok ? r.json() : []))
+          fetch(`https://${routing}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=10`, { headers }).then((r) => (r.ok ? r.json() : [])),
+          fetch(`https://${platform}.api.riotgames.com/lol/league/v4/entries/by-puuid/${puuid}`, { headers }).then((r) => (r.ok ? r.json() : null))
         ]);
         const summoner = sumRes.status === 'fulfilled' ? sumRes.value : null;
         const matchIds = idsRes.status === 'fulfilled' && Array.isArray(idsRes.value) ? idsRes.value : [];
+        let entries = leaguePuuidRes.status === 'fulfilled' && Array.isArray(leaguePuuidRes.value) ? leaguePuuidRes.value : null;
 
         let soloRank = null;
-        if (summoner?.id) {
+        if (!entries && summoner?.id) {
           const leagueRes = await fetch(
             `https://${platform}.api.riotgames.com/lol/league/v4/entries/by-summoner/${summoner.id}`,
             { headers }
           );
           if (leagueRes.ok) {
-            const entries = await leagueRes.json();
-            soloRank = entries.find((e) => e.queueType === 'RANKED_SOLO_5x5') || entries[0] || null;
+            entries = await leagueRes.json();
           }
+        }
+        if (Array.isArray(entries)) {
+          soloRank = entries.find((e) => e.queueType === 'RANKED_SOLO_5x5') || entries[0] || null;
         }
 
         const matchDetails = await Promise.all(
@@ -1393,8 +1437,8 @@ export async function getLolPlayer(username, tag = 'TR1', apiKey = null, region 
 
         const kdaNum = parseFloat(((kSum + aSum) / Math.max(dSum, 1)).toFixed(2));
         const csPerMinNum = parseFloat((csSum / Math.max(durMinSum, 1)).toFixed(1));
-        const avgKp = validCount > 0 ? Math.round(kpSum / validCount) : 55;
-        const avgDmg = validCount > 0 ? Math.round(dmgSum / validCount) : 18500;
+        const avgKp = validCount > 0 ? Math.round(kpSum / validCount) : 0;
+        const avgDmg = validCount > 0 ? Math.round(dmgSum / validCount) : 0;
         const wins = soloRank?.wins ?? recentMatches.filter((m) => m.result === 'VICTORY').length;
         const losses = soloRank?.losses ?? recentMatches.filter((m) => m.result !== 'VICTORY').length;
         const winRate = parseFloat(((wins / Math.max(wins + losses, 1)) * 100).toFixed(1));
@@ -1441,21 +1485,70 @@ export async function getLolPlayer(username, tag = 'TR1', apiKey = null, region 
     }
   }
 
-  // Fallback showcase / demo profile with transparent flag
-  const base = MOCK_LOL_PLAYERS[query] || generateDynamicLolPlayer(`${cleanName}#${cleanTag}`);
-  const kdaNum = parseFloat(String(base.stats?.kda || '3.2').split(':')[0]) || 3.2;
-  const csPerMinNum = parseFloat(base.stats?.csPerMin) || 7.4;
-  const kpNum = parseInt(base.stats?.killParticipation) || 60;
-  const wrNum = parseFloat(base.currentRank?.winRate) || 56;
+  // 3. Showcase presets ONLY for well-known pro demo buttons (Faker#T1 etc.)
+  const preset = MOCK_LOL_PLAYERS[query];
+  if (preset) {
+    const kdaNum = parseFloat(String(preset.stats?.kda || '3.2').split(':')[0]) || 3.2;
+    const csPerMinNum = parseFloat(preset.stats?.csPerMin) || 7.4;
+    const kpNum = parseInt(preset.stats?.killParticipation) || 60;
+    const wrNum = parseFloat(preset.currentRank?.winRate) || 56;
+    return {
+      ...preset,
+      region: platform.toUpperCase(),
+      isRealLive: false,
+      isShowcaseDemo: true,
+      errorCode: serverErrorCode || 'DEMO_PRESET',
+      errorMessage: serverErrorMessage || 'Örnek Esporcu Vitrin Profili (Canlı Riot API için sunucuda RIOT_API_KEY gerekir).',
+      bozkurtCoaching: buildLolCoaching({ kdaVal: kdaNum, csPerMin: csPerMinNum, kp: kpNum, winRate: wrNum, topChamp: preset.topChampions?.[0] })
+    };
+  }
+
+  // 4. NEVER fabricate fake rank/stats for a real user's Riot ID!
   return {
-    ...base,
+    name: cleanName,
+    tag: cleanTag.toUpperCase(),
     region: platform.toUpperCase(),
+    level: '—',
     isRealLive: false,
-    needsRiotKey: true,
-    bozkurtCoaching: buildLolCoaching({ kdaVal: kdaNum, csPerMin: csPerMinNum, kp: kpNum, winRate: wrNum, topChamp: base.topChampions?.[0] })
+    needsRiotKey: serverErrorCode === 'NO_RIOT_KEY' || serverErrorCode === 'KEY_EXPIRED' || !serverErrorCode,
+    errorCode: serverErrorCode || 'NO_RIOT_KEY',
+    errorMessage:
+      serverErrorMessage ||
+      'Gerçek LoL istatistiklerini çekmek için Vercel sunucusunda RIOT_API_KEY tanımlı olmalıdır (Rastgele sahte rank gösterimi devre dışı bırakıldı).',
+    avatar: `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/img/profileicon/588.png`,
+    currentRank: { tier: 'Veri Alınamadı', lp: 0, wins: 0, losses: 0, winRate: 0 },
+    stats: { kda: '—', kdaNum: 0, csPerMin: '—', killParticipation: 0, avgDamage: '—' },
+    topChampions: [],
+    recentMatches: [],
+    bozkurtCoaching: null
   };
 }
 
 export async function getLiveValorantLobby() {
   return LIVE_VALORANT_LOBBY;
+}
+
+// Unified Multi-Game Live API Fetcher (CS2 Faceit, Apex Legends, Fortnite)
+export async function fetchGameTrackerProfile(game, query, platform = 'PC') {
+  const clean = String(query || '').trim();
+  if (!clean) return null;
+  const backendBase = APP_CONFIG.BACKEND_URL;
+  const canTryProxy =
+    Boolean(backendBase) ||
+    (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.electronAPI?.isDesktop);
+  if (!canTryProxy) return null;
+
+  try {
+    const url = `${backendBase || ''}/api/tracker?game=${encodeURIComponent(game)}&query=${encodeURIComponent(clean)}&platform=${encodeURIComponent(platform)}`;
+    const res = await fetch(url);
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) return null;
+    const json = await res.json();
+    if (json?.ok && json?.profile) {
+      return { ...json.profile, isRealLive: true };
+    }
+    return { ok: false, errorCode: json?.errorCode || 'NO_KEY', error: json?.error || null };
+  } catch {
+    return null;
+  }
 }
