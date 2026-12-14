@@ -24,6 +24,17 @@ export default function DownloadView({ onBackHome, onOpenPremium }) {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
+  const handleWindowsDownload = () => {
+    const link = document.createElement('a');
+    link.href = releaseUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('download', 'BOZKURT.GG.Setup.1.0.0.exe');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
   const handleAndroidClick = () => {
     if (playStoreUrl) openExternal(playStoreUrl);
     else setMobileModal('android');
@@ -87,7 +98,7 @@ export default function DownloadView({ onBackHome, onOpenPremium }) {
           </div>
           <button
             type="button"
-            onClick={() => openExternal(releaseUrl)}
+            onClick={handleWindowsDownload}
             className="w-full py-3 rounded-xl bg-val-red hover:bg-red-500 text-white font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(255,70,85,0.4)]"
           >
             <MonitorDown className="w-4 h-4" />

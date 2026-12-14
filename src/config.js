@@ -2,14 +2,13 @@
 // Zero API keys here — all secret keys live safely on Vercel Environment Variables.
 
 export const APP_CONFIG = {
-  // Vercel siten yayınlandıktan sonra buraya adresini yaz (örn: 'https://bozkurt-gg.vercel.app')
-  // Web sürümünde boş kalsa da otomatik olarak mevcut sitenin /api/... ucunu kullanır.
-  BACKEND_URL: (import.meta.env.VITE_BACKEND_URL || '').trim().replace(/\/+$/, ''),
+  // Vercel canlı backend adresi (Web + Masaüstü .exe + Mobil buradan çalışır)
+  BACKEND_URL: (import.meta.env.VITE_BACKEND_URL || 'https://bozkurt-gg.vercel.app').trim().replace(/\/+$/, ''),
 
-  // Windows .exe indirme linki (GitHub Releases)
+  // Windows .exe doğrudan indirme linki (GitHub sayfası açmadan direkt indirmeyi başlatır)
   DOWNLOAD_URL:
     (import.meta.env.VITE_DOWNLOAD_URL || '').trim() ||
-    'https://github.com/bozkurtgg/bozkurt-gg/releases/latest',
+    'https://github.com/sadecefearless/Bozkurt.GG/releases/latest/download/BOZKURT.GG.Setup.1.0.0.exe',
 
   // İsteğe bağlı mağaza & ödeme linkleri
   PLAYSTORE_URL: (import.meta.env.VITE_PLAYSTORE_URL || '').trim(),
