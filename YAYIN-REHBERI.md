@@ -1,4 +1,4 @@
-# BOZKURT.GG — Basit Yayın Rehberi (`.env.local` GitHub'a Yüklenmeden!)
+# WINGMAN.GG — Basit Yayın Rehberi (`.env.local` GitHub'a Yüklenmeden!)
 
 **Önemli:** `.env.local` dosyan `.gitignore` ile korunuyor — GitHub'a **ASLA yüklenmez**. API anahtarların sadece Vercel sunucusunda güvenle saklanır!
 
@@ -25,5 +25,5 @@ Bu klasörü (`Bozkurt.GG`) GitHub'a (Public veya Private yeni bir repo açıp) 
 
 ## 3. Windows `.exe`'yi Vercel Sunucuna Bağlama (Sıfır Gömülü Anahtar!)
 1. Vercel sana adresini verdiğinde (ör: `https://bozkurt-gg.vercel.app`), [src/config.js](src/config.js) dosyasındaki `BACKEND_URL` satırına bu adresi yaz.
-2. `release/BOZKURT.GG Setup 1.0.0.exe` dosyasını GitHub repondaki **Releases → Create a new release** kısmına sürükleyip yükle.
+2. `release/WINGMAN.GG Setup 1.0.0.exe` dosyasını GitHub repondaki **Releases → Create a new release** kısmına veya Vercel Blob'a yükle.
 3. Artık hem web sitesi hem indirdiğin `.exe` tamamen Vercel sunucun üzerinden güvenli ve anahtarsız çalışır!

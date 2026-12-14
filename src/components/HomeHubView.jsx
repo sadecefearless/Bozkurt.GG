@@ -142,9 +142,9 @@ export default function HomeHubView({
         <aside className="lg:col-span-4 xl:col-span-3 bg-gradient-to-b from-[#101520] via-[#0c1018] to-[#080b11] border-b lg:border-b-0 lg:border-r border-white/10 p-6 sm:p-8 flex flex-col justify-between gap-8">
           <div className="space-y-6">
             <div className="flex items-center gap-2 text-xs font-black tracking-widest uppercase">
-              <span className="text-val-red">BOZKURT</span>
+              <img src="./icon.png" alt="WINGMAN.GG" className="w-5 h-5 rounded object-cover" />
+              <span className="text-val-red">WINGMAN</span>
               <span className="text-slate-400">NETWORK</span>
-              <span className="px-1.5 py-0.5 rounded bg-val-red/20 text-val-red text-[10px]">TR</span>
             </div>
 
             <div className="space-y-1 font-['Teko'] uppercase tracking-wide leading-[0.95]">
@@ -235,7 +235,7 @@ export default function HomeHubView({
               className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-yellow-500/20 to-amber-500/20 hover:from-yellow-500/30 hover:to-amber-500/30 border border-yellow-500/35 text-yellow-300 font-bold text-xs flex items-center justify-center gap-2 transition"
             >
               <Crown className="w-4 h-4 text-yellow-400" />
-              <span>BOZKURT VIP &amp; +7 Gün Davet Ödülü</span>
+              <span>WINGMAN VIP &amp; +7 Gün Davet Ödülü</span>
             </button>
           </div>
         </aside>
@@ -429,7 +429,7 @@ export default function HomeHubView({
               </div>
               <div>
                 <h3 className="text-sm font-black text-white">
-                  BOZKURT.GG Masaüstü + Mobil — Tek VIP Kodu, 3 Gün Ücretsiz PC Deneme!
+                  WINGMAN.GG Masaüstü + Mobil — Tek VIP Kodu, 3 Gün Ücretsiz PC Deneme!
                 </h3>
                 <p className="text-xs text-slate-300">
                   LoL otomatik rün &amp; mağaza eşya aktarımı, Alt+B oyun içi overlay ve Türkçe Gemini sesli koç.

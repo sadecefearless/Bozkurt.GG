@@ -42,7 +42,7 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
   const [copiedRef, setCopiedRef] = useState(false);
 
   const handleCopyReferral = () => {
-    const shareText = `BOZKURT.GG'ye katıl, benim davet kodumla (${referral.myCode}) anında +7 Gün Ücretsiz VIP kazan!`;
+    const shareText = `WINGMAN.GG'ye katıl, benim davet kodumla (${referral.myCode}) anında +7 Gün Ücretsiz VIP kazan!`;
     navigator.clipboard.writeText(shareText);
     setCopiedRef(true);
     setTimeout(() => setCopiedRef(false), 2000);

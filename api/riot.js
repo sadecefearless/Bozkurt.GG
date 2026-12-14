@@ -1,4 +1,4 @@
-// Vercel Serverless Function: Secure Riot Games LoL API Proxy for BOZKURT.GG
+// Vercel Serverless Function: Secure Riot Games LoL API Proxy for WINGMAN.GG
 // Keeps RIOT_API_KEY secret on server and bypasses browser CORS restrictions!
 const DDRAGON_VER = '15.1.1';
 

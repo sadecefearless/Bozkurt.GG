@@ -276,11 +276,9 @@ export default function ValorantLandingView({ onSelectPlayer, onStartLiveRadar }
         <div className="lg:col-span-5 space-y-4">
           <div className="relative rounded-3xl p-6 bg-gradient-to-br from-red-950/60 via-[#1a0e14] to-[#0d0910] border border-red-500/30 overflow-hidden shadow-2xl space-y-4">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-black border border-red-400/50 flex items-center justify-center text-base shadow-[0_0_12px_rgba(239,68,68,0.5)]">
-                🐺
-              </div>
+              <img src="./icon.png" alt="WINGMAN.GG" className="w-8 h-8 rounded-lg object-cover border border-red-400/50 shadow-[0_0_12px_rgba(239,68,68,0.5)]" />
               <span className="font-black text-white text-sm tracking-wider font-['Teko'] uppercase">
-                BOZKURT<span className="text-red-500">.GG</span> • TR
+                WINGMAN<span className="text-red-500">.GG</span>
               </span>
             </div>
 
@@ -289,7 +287,7 @@ export default function ValorantLandingView({ onSelectPlayer, onStartLiveRadar }
                 Rakibini Maç Başlamadan Tanı.
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Türkiye'nin yerli ve milli e-spor istatistik platformu <strong className="text-white">BOZKURT.GG</strong> ile rakiplerinin rankını, istatistiklerini ve zayıf yönlerini anlık analiz et.
+                Global e-spor istatistik ve analiz platformu <strong className="text-white">WINGMAN.GG</strong> ile rakiplerinin rankını, istatistiklerini ve zayıf yönlerini anlık analiz et.
               </p>
             </div>
 

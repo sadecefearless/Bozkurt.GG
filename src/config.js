@@ -1,4 +1,4 @@
-// Public non-secret configuration for BOZKURT.GG (Web, Windows .exe & Mobile)
+// Public non-secret configuration for WINGMAN.GG (Web, Windows .exe & Mobile)
 // Zero API keys here — all secret keys live safely on Vercel Environment Variables.
 
 export const APP_CONFIG = {

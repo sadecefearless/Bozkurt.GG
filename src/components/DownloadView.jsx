@@ -31,7 +31,7 @@ export default function DownloadView({ onBackHome, onOpenPremium }) {
     }
     const link = document.createElement('a');
     link.href = releaseUrl;
-    link.setAttribute('download', 'BOZKURT.GG Setup 1.0.0.exe');
+    link.setAttribute('download', 'WINGMAN.GG Setup 1.0.0.exe');
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -53,10 +53,10 @@ export default function DownloadView({ onBackHome, onOpenPremium }) {
       <div className="text-center space-y-3">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 text-xs font-black uppercase tracking-wider">
           <MonitorDown className="w-3.5 h-3.5" />
-          <span>BOZKURT.GG RESMİ İNDİRME MERKEZİ</span>
+          <span>WINGMAN.GG RESMİ İNDİRME MERKEZİ</span>
         </div>
         <h1 className="text-3xl sm:text-5xl font-black font-['Teko'] uppercase tracking-wide">
-          PC, ANDROID VE IOS İÇİN BOZKURT.GG&apos;Yİ İNDİR
+          PC, ANDROID VE IOS İÇİN WINGMAN.GG&apos;Yİ İNDİR
         </h1>
         <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto">
           Bilgisayarında <strong>3 Günlük Komple Ücretsiz VIP Deneme</strong> ile başla! Aldığın tek bir VIP kodunu
@@ -116,7 +116,7 @@ export default function DownloadView({ onBackHome, onOpenPremium }) {
               <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase">
                 ANDROID
               </span>
-              <span className="text-[11px] text-slate-400 font-mono">com.bozkurtgg.app</span>
+              <span className="text-[11px] text-slate-400 font-mono">com.wingmangg.app</span>
             </div>
             <h2 className="text-2xl font-black font-['Teko'] tracking-wide">GOOGLE PLAY (ANDROID)</h2>
             <p className="text-xs text-slate-400 leading-relaxed">
@@ -256,13 +256,13 @@ export default function DownloadView({ onBackHome, onOpenPremium }) {
             <ol className="space-y-2 text-xs text-slate-200 list-decimal list-inside bg-black/40 border border-white/10 rounded-2xl p-4">
               {mobileModal === 'android' ? (
                 <>
-                  <li>Android telefonundan Chrome ile <strong>BOZKURT.GG</strong> adresini aç.</li>
+                  <li>Android telefonundan Chrome ile <strong>WINGMAN.GG</strong> adresini aç.</li>
                   <li>Sağ üstteki <strong>⋮ (Üç Nokta)</strong> menüsüne dokun.</li>
                   <li><strong>&quot;Ana Ekrana Ekle / Uygulamayı Yükle&quot;</strong> seçeneğine bas — ana ekranına tam ekran uygulama olarak kurulur!</li>
                 </>
               ) : (
                 <>
-                  <li>iPhone veya iPad&apos;inden Safari ile <strong>BOZKURT.GG</strong> adresini aç.</li>
+                  <li>iPhone veya iPad&apos;inden Safari ile <strong>WINGMAN.GG</strong> adresini aç.</li>
                   <li>Alttaki <strong>Paylaş (↑)</strong> butonuna dokun.</li>
                   <li><strong>&quot;Ana Ekrana Ekle&quot;</strong> seçeneğine bas — ana ekranına tam ekran uygulama olarak kurulur!</li>
                 </>

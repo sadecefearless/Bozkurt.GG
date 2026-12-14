@@ -1,4 +1,4 @@
-// Vercel Serverless Function: Secure HenrikDev API Proxy for BOZKURT.GG (Web + Desktop)
+// Vercel Serverless Function: Secure HenrikDev API Proxy for WINGMAN.GG (Web + Desktop)
 // Keeps HENRIK_API_KEY secret on server so it is NEVER exposed in client bundles!
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');

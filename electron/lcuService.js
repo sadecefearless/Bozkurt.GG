@@ -458,16 +458,16 @@ export async function applyRunesToLolClient(champId, role = 'jungle', applySpell
   const roleTr = ROLE_LABELS_TR[roleKey] || 'Orta';
   const entry = CHAMPION_RUNE_DB[champId];
   const build = (entry && (entry[roleKey] || entry.default)) || getRoleFallbackBuild(roleKey);
-  const pageName = `BOZKURT: ${champName} ${roleTr}`;
+  const pageName = `WINGMAN: ${champName} ${roleTr}`;
 
-  // 1. Fetch existing rune pages & delete previous BOZKURT page (or oldest editable page if full)
+  // 1. Fetch existing rune pages & delete previous WINGMAN/BOZKURT page (or oldest editable page if full)
   const pagesRes = await lcuRequest(creds.port, creds.password, 'GET', '/lol-perks/v1/pages');
   const pages = Array.isArray(pagesRes.data) ? pagesRes.data : [];
-  const existingBozkurt = pages.find((p) => p.isEditable && String(p.name || '').startsWith('BOZKURT:'));
+  const existingWingman = pages.find((p) => p.isEditable && (String(p.name || '').startsWith('WINGMAN:') || String(p.name || '').startsWith('BOZKURT:')));
   const editablePages = pages.filter((p) => p.isEditable && p.isDeletable);
 
-  if (existingBozkurt) {
-    await lcuRequest(creds.port, creds.password, 'DELETE', `/lol-perks/v1/pages/${existingBozkurt.id}`);
+  if (existingWingman) {
+    await lcuRequest(creds.port, creds.password, 'DELETE', `/lol-perks/v1/pages/${existingWingman.id}`);
   } else if (editablePages.length >= 2) {
     await lcuRequest(creds.port, creds.password, 'DELETE', `/lol-perks/v1/pages/${editablePages[0].id}`);
   }
@@ -523,9 +523,9 @@ export async function applyRunesToLolClient(champId, role = 'jungle', applySpell
 
       const existingSetsRes = await lcuRequest(creds.port, creds.password, 'GET', `/lol-item-sets/v1/item-sets/${summonerId}/sets`);
       const prevSets = Array.isArray(existingSetsRes.data?.itemSets) ? existingSetsRes.data.itemSets : [];
-      const cleanedSets = prevSets.filter((s) => !String(s.title || '').startsWith('BOZKURT:'));
+      const cleanedSets = prevSets.filter((s) => !String(s.title || '').startsWith('WINGMAN:') && !String(s.title || '').startsWith('BOZKURT:'));
       const newSet = {
-        uid: `bozkurt-${champId}-${roleKey}`,
+        uid: `wingman-${champId}-${roleKey}`,
         title: pageName,
         associatedChampions: [Number(champId)],
         associatedMaps: [11, 12],
@@ -534,10 +534,10 @@ export async function applyRunesToLolClient(champId, role = 'jungle', applySpell
         type: 'custom',
         sortrank: 0,
         blocks: [
-          { type: 'BOZKURT • Başlangıç', items: toItems(chosenItems.start) },
-          { type: 'BOZKURT • Çizme', items: toItems(chosenItems.boots) },
-          { type: 'BOZKURT • Ana Eşya Dizilimi', items: toItems(chosenItems.core) },
-          { type: 'BOZKURT • Duruma Göre', items: toItems(chosenItems.sit) }
+          { type: 'WINGMAN • Başlangıç', items: toItems(chosenItems.start) },
+          { type: 'WINGMAN • Çizme', items: toItems(chosenItems.boots) },
+          { type: 'WINGMAN • Ana Eşya Dizilimi', items: toItems(chosenItems.core) },
+          { type: 'WINGMAN • Duruma Göre', items: toItems(chosenItems.sit) }
         ]
       };
       const putRes = await lcuRequest(creds.port, creds.password, 'PUT', `/lol-item-sets/v1/item-sets/${summonerId}/sets`, {
@@ -596,7 +596,7 @@ function fetchLiveGameData() {
 let lastAutoAppliedKey = '';
 
 export async function pollLolClientStatus(options = {}) {
-  const { autoRunes = true, autoSpells = true, autoAccept = false } = options;
+  const { autoRunes = true, autoSpells = true } = options;
   const creds = findLolLockfile();
   if (!creds) {
     lastAutoAppliedKey = '';
@@ -614,13 +614,6 @@ export async function pollLolClientStatus(options = {}) {
 
   const summoner = sumRes.data || {};
   const phase = typeof phaseRes.data === 'string' ? phaseRes.data : 'None';
-
-  // Auto-Accept Queue when ReadyCheck pops!
-  let autoAccepted = false;
-  if (phase === 'ReadyCheck' && autoAccept) {
-    const accRes = await lcuRequest(creds.port, creds.password, 'POST', '/lol-matchmaking/v1/ready-check/accept');
-    autoAccepted = accRes.ok;
-  }
 
   // Champ Select live detection + Auto-Rune / Auto-Spell import!
   let champSelect = null;
@@ -661,7 +654,7 @@ export async function pollLolClientStatus(options = {}) {
         championName: champName,
         role: assignedPos,
         roleTr,
-        pageName: champName ? `BOZKURT: ${champName} ${roleTr}` : null,
+        pageName: champName ? `WINGMAN: ${champName} ${roleTr}` : null,
         skillOrder: build.skillOrder,
         items: build.items,
         myTeam: myTeamParsed,
@@ -734,7 +727,6 @@ export async function pollLolClientStatus(options = {}) {
     summonerTag: summoner.tagLine || 'TR1',
     summonerLevel: summoner.summonerLevel || 1,
     profileIconId: summoner.profileIconId || 588,
-    autoAccepted,
     champSelect,
     liveGame,
     lastImport,
@@ -746,7 +738,7 @@ export async function pollLolClientStatus(options = {}) {
         : phase === 'InProgress'
         ? 'Maç Devam Ediyor! İyi oyunlar kanka.'
         : phase === 'ReadyCheck'
-        ? autoAccepted ? 'Maç Otomatik Kabul Edildi!' : 'Maç Bulundu!'
+        ? 'Maç Bulundu! Kabul ettikten sonra şampiyon seçimine geçilecek.'
         : 'LoL İstemcisi Bağlı — Şampiyon seçimine girdiğinizde rünler otomatik aktarılacak.'
   };
 }

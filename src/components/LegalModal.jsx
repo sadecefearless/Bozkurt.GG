@@ -20,7 +20,7 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
           <div className="flex items-center gap-2.5">
             <Shield className="w-5 h-5 text-cyan-400" />
             <h2 className="text-lg font-black text-white tracking-wide font-['Teko'] uppercase text-2xl">
-              BOZKURT.GG • YASAL &amp; GİZLİLİK MERKEZİ
+              WINGMAN.GG • YASAL &amp; GİZLİLİK MERKEZİ
             </h2>
           </div>
           <button
@@ -65,7 +65,7 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
               <p className="text-slate-400">Son güncelleme: 2026</p>
               <h3 className="text-sm font-black text-white">1. Toplanan Veriler</h3>
               <p>
-                BOZKURT.GG uygulaması; oyun istatistiklerinizi görüntülemek için yalnızca sizin arattığınız herkese açık
+                WINGMAN.GG uygulaması; oyun istatistiklerinizi görüntülemek için yalnızca sizin arattığınız herkese açık
                 oyuncu adlarını (Riot ID, Steam, EA), VIP lisans doğrulaması için anonim cihaz kimliğini (HWID), bağlantı
                 IP adresini ve isteğe bağlı olarak cihazlar arası eşleştirme için girdiğiniz Google e-posta adresini işler.
               </p>
@@ -92,7 +92,7 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
             <>
               <h3 className="text-sm font-black text-white">1. Hizmet Kapsamı</h3>
               <p>
-                BOZKURT.GG, oyunculara maç istatistikleri, harita planlama, crosshair araçları, otomatik rün önerileri ve
+                WINGMAN.GG, oyunculara maç istatistikleri, harita planlama, crosshair araçları, otomatik rün önerileri ve
                 yapay zeka destekli koçluk sağlayan bağımsız bir yardımcı uygulamadır. Oyun dosyalarına müdahale etmez ve
                 hile (cheat/exploit) içermez.
               </p>
@@ -105,7 +105,7 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
               <h3 className="text-sm font-black text-white">3. Sorumluluk Sınırı</h3>
               <p>
                 Üçüncü taraf oyun API&apos;lerindeki bakım veya kesintilerden kaynaklanan geçici veri erişim sorunlarından
-                BOZKURT.GG sorumlu tutulamaz.
+                WINGMAN.GG sorumlu tutulamaz.
               </p>
             </>
           )}
@@ -115,13 +115,13 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
               <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 space-y-2">
                 <p className="font-bold text-amber-300">Resmi Riot Games Yasal Bildirimi</p>
                 <p>
-                  BOZKURT.GG isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot
+                  WINGMAN.GG isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot
                   Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all
                   associated properties are trademarks or registered trademarks of Riot Games, Inc.
                 </p>
               </div>
               <p>
-                BOZKURT.GG; Riot Games, Valve Corporation (CS2), Electronic Arts / Respawn Entertainment (Apex Legends),
+                WINGMAN.GG; Riot Games, Valve Corporation (CS2), Electronic Arts / Respawn Entertainment (Apex Legends),
                 Epic Games (Fortnite) veya Psyonix (Rocket League) tarafından desteklenmemekte olup bu şirketlerle resmi
                 bir ortaklığı bulunmamaktadır. Tüm oyun içi görseller, şampiyon/ajan isimleri ve ticari markalar ilgili
                 hak sahiplerine aittir.

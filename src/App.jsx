@@ -86,17 +86,15 @@ export default function App() {
   const [lolLcuStatus, setLolLcuStatus] = useState(null);
   const [lolAutoRunes, setLolAutoRunes] = useState(() => localStorage.getItem('bozkurt_lol_auto_runes') !== '0');
   const [lolAutoSpells, setLolAutoSpells] = useState(() => localStorage.getItem('bozkurt_lol_auto_spells') !== '0');
-  const [lolAutoAccept, setLolAutoAccept] = useState(() => localStorage.getItem('bozkurt_lol_auto_accept') !== '0');
   const [lolAutoSwitch, setLolAutoSwitch] = useState(() => localStorage.getItem('bozkurt_lol_auto_switch') !== '0');
 
   useEffect(() => {
     try {
       localStorage.setItem('bozkurt_lol_auto_runes', lolAutoRunes ? '1' : '0');
       localStorage.setItem('bozkurt_lol_auto_spells', lolAutoSpells ? '1' : '0');
-      localStorage.setItem('bozkurt_lol_auto_accept', lolAutoAccept ? '1' : '0');
       localStorage.setItem('bozkurt_lol_auto_switch', lolAutoSwitch ? '1' : '0');
     } catch (_) {}
-  }, [lolAutoRunes, lolAutoSpells, lolAutoAccept, lolAutoSwitch]);
+  }, [lolAutoRunes, lolAutoSpells, lolAutoSwitch]);
 
   const syncOwnLolProfileFromLcu = async () => {
     if (!window.electronAPI?.lolLcuGetProfile) return null;
@@ -133,8 +131,7 @@ export default function App() {
       try {
         const res = await window.electronAPI.lolLcuPoll({
           autoRunes: lolAutoRunes,
-          autoSpells: lolAutoSpells,
-          autoAccept: lolAutoAccept
+          autoSpells: lolAutoSpells
         });
         if (!active || !res) return;
         setLolLcuStatus(res);
@@ -157,10 +154,8 @@ export default function App() {
         // Match Found (ReadyCheck)
         if (nextPhase === 'ReadyCheck' && prevPhase !== 'ReadyCheck') {
           window.electronAPI.notifyDesktop?.({
-            title: '🐺 BOZKURT.GG • Maç Bulundu!',
-            body: lolAutoAccept
-              ? 'Maç otomatik kabul edildi — şampiyon seçimine hazırlan!'
-              : 'LoL eşleşmen hazır!'
+            title: '🦅 WINGMAN.GG • Maç Bulundu!',
+            body: 'LoL eşleşmen hazır — kabul ettikten sonra şampiyon seçimine geçilecek.'
           });
         }
 
@@ -188,7 +183,7 @@ export default function App() {
             const me = (res.liveGame.myTeam || []).find((p) => p.isMe);
             if (me) {
               window.electronAPI.updateOverlay?.({
-                name: res.summonerName || 'BOZKURT.GG',
+                name: res.summonerName || 'WINGMAN.GG',
                 tag: res.summonerTag || 'TR1',
                 rank: `${me.championName} • ${res.liveGame.gameTime}`,
                 rr: me.cs || 0,
@@ -216,7 +211,7 @@ export default function App() {
       active = false;
       clearInterval(id);
     };
-  }, [lolAutoRunes, lolAutoSpells, lolAutoAccept, lolAutoSwitch]);
+  }, [lolAutoRunes, lolAutoSpells, lolAutoSwitch]);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
@@ -237,27 +232,27 @@ export default function App() {
   // Dynamic Tracker.gg-style browser tab title (updates per game, page, and searched player!)
   useEffect(() => {
     if (activeView === 'premium') {
-      document.title = 'VIP & Premium Üyelik - BOZKURT.GG';
+      document.title = 'VIP & Premium Üyelik - WINGMAN.GG';
     } else if (activeView === 'maps') {
-      document.title = 'Valorant 2D Taktik Haritaları & Calloutlar - BOZKURT.GG';
+      document.title = 'Valorant 2D Taktik Haritaları & Calloutlar - WINGMAN.GG';
     } else if (activeGame === 'valorant') {
       document.title = valPlayer
-        ? `${valPlayer.name}#${valPlayer.tag} Valorant İstatistikleri - BOZKURT.GG`
-        : 'Valorant İstatistikler, Lider Tablosu & Daha Fazlası! - BOZKURT.GG';
+        ? `${valPlayer.name}#${valPlayer.tag} Valorant İstatistikleri - WINGMAN.GG`
+        : 'Valorant İstatistikler, Lider Tablosu & Daha Fazlası! - WINGMAN.GG';
     } else if (activeGame === 'lol') {
       document.title = lolPlayer
-        ? `${lolPlayer.name}#${lolPlayer.tag} LoL İstatistikleri - BOZKURT.GG`
-        : 'League of Legends İstatistikler, Tier List & AI Koç - BOZKURT.GG';
+        ? `${lolPlayer.name}#${lolPlayer.tag} LoL İstatistikleri - WINGMAN.GG`
+        : 'League of Legends İstatistikler, Tier List & AI Koç - WINGMAN.GG';
     } else if (activeGame === 'cs2') {
-      document.title = 'CS2 İstatistikler, Premier & Lider Tablosu - BOZKURT.GG';
+      document.title = 'CS2 İstatistikler, Premier & Lider Tablosu - WINGMAN.GG';
     } else if (activeGame === 'fortnite') {
-      document.title = 'Fortnite İstatistikler & Lider Tablosu - BOZKURT.GG';
+      document.title = 'Fortnite İstatistikler & Lider Tablosu - WINGMAN.GG';
     } else if (activeGame === 'apex') {
-      document.title = 'Apex Legends İstatistikler & Rank - BOZKURT.GG';
+      document.title = 'Apex Legends İstatistikler & Rank - WINGMAN.GG';
     } else if (activeGame === 'rocketleague') {
-      document.title = 'Rocket League İstatistikler & MMR - BOZKURT.GG';
+      document.title = 'Rocket League İstatistikler & MMR - WINGMAN.GG';
     } else {
-      document.title = 'BOZKURT.GG — Türkiye\'nin Yerli E-Spor Platformu';
+      document.title = 'WINGMAN.GG — Esports Analytics & Live Companion';
     }
   }, [activeView, activeGame, valPlayer, lolPlayer]);
 
@@ -393,8 +388,6 @@ export default function App() {
               setAutoRunes: setLolAutoRunes,
               autoSpells: lolAutoSpells,
               setAutoSpells: setLolAutoSpells,
-              autoAccept: lolAutoAccept,
-              setAutoAccept: setLolAutoAccept,
               autoSwitch: lolAutoSwitch,
               setAutoSwitch: setLolAutoSwitch
             }}
@@ -567,7 +560,7 @@ export default function App() {
               {/* Legal Footer & Official Riot Games Disclaimer */}
               <footer className="mt-10 pt-5 pb-4 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
                 <p className="text-center sm:text-left leading-relaxed">
-                  BOZKURT.GG, Riot Games tarafından desteklenmemektedir ve Riot Games&apos;in görüşlerini yansıtmaz.
+                  WINGMAN.GG, Riot Games tarafından desteklenmemektedir ve Riot Games&apos;in görüşlerini yansıtmaz.
                 </p>
                 <div className="flex items-center gap-3 flex-shrink-0">
                   <button
@@ -768,7 +761,7 @@ export default function App() {
               }}
               className="p-4 border-b border-white/10 flex items-center gap-3"
             >
-              <span className="text-val-red font-black text-sm">🐺</span>
+              <img src="./icon.png" alt="WINGMAN.GG" className="w-5 h-5 rounded object-cover" />
               <input
                 type="text"
                 autoFocus

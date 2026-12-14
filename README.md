@@ -1,4 +1,4 @@
-# 🎮 VLR & LOL Tracker Companion (Hibrit Masaüstü & Web Uygulaması)
+# 🦅 WINGMAN.GG — Esports Analytics & Live Companion (Desktop, Web & Mobile)
 
 Tracker.gg, VLR.gg ve Blitz tarzında geliştirilmiş, hem **masaüstü programı (Electron)** olarak pencere içinde çalışan hem de istenildiğinde **web tarayıcısı (React/Vite)** üzerinden kullanılabilen hibrit espor ve istatistik takip uygulaması.
 

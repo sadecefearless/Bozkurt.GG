@@ -338,6 +338,6 @@ export default async function handler(req, res) {
     googleEmail: cleanEmail || record.primaryGoogleEmail || '',
     linkedDevicesCount: (record.devices || []).length,
     maxDevices,
-    message: `BOZKURT.GG ${keyTier} (${pairedVia}) doğrulandı! (${(record.devices || []).length}/${maxDevices} Cihaz)`
+    message: `WINGMAN.GG ${keyTier} (${pairedVia}) doğrulandı! (${(record.devices || []).length}/${maxDevices} Cihaz)`
   });
 }

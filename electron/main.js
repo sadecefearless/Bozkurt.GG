@@ -10,7 +10,7 @@ const __dirname = path.dirname(__filename);
 
 let mainWindow = null;
 let overlayWindow = null;
-let lastOverlayPayload = { name: 'BOZKURT.GG', tag: 'TR1', rank: 'Alt+B Canlı Overlay', rr: 0, wins: 0, losses: 0, kd: '—' };
+let lastOverlayPayload = { name: 'WINGMAN.GG', tag: 'TR1', rank: 'Alt+B Canlı Overlay', rr: 0, wins: 0, losses: 0, kd: '—' };
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -73,7 +73,7 @@ function createWindow() {
 // FEATURE 5: ALWAYS-ON-TOP TRANSPARENT MINI OVERLAY WINDOW
 // =========================================================================
 function buildOverlayHtml(data = {}) {
-  const name = (data.name || 'BOZKURT.GG').replace(/</g, '&lt;');
+  const name = (data.name || 'WINGMAN.GG').replace(/</g, '&lt;');
   const tag = (data.tag || 'TR1').replace(/</g, '&lt;');
   const rank = (data.rank || 'Canlı Oturum').replace(/</g, '&lt;');
   const rr = data.rr ?? 0;
@@ -119,7 +119,7 @@ function buildOverlayHtml(data = {}) {
       <div class="left">
         ${rankIcon ? `<img class="icon" src="${rankIcon}" />` : ''}
         <div>
-          <div class="brand">🐺 BOZKURT.GG • ${name}#${tag}</div>
+          <div class="brand">🦅 WINGMAN.GG • ${name}#${tag}</div>
           <div class="title"><span>${rank}</span> <span style="color:#38bdf8">${rr} KP</span> ${deltaHtml}</div>
           <div class="sub">
             <strong style="color:#34d399">${wins}W</strong> - <strong style="color:#ff4655">${losses}L</strong> • K/D <strong>${kd}</strong>
@@ -363,10 +363,10 @@ ipcMain.handle('check-for-updates', async (_event, repoSlug) => {
     return 0;
   };
 
-  // Primary: Check live BOZKURT.GG Vercel update feed
+  // Primary: Check live WINGMAN.GG Vercel update feed
   try {
     const res = await fetch('https://bozkurt-gg.vercel.app/api/version', {
-      headers: { 'User-Agent': 'BOZKURT-GG-Updater' }
+      headers: { 'User-Agent': 'WINGMAN-GG-Updater' }
     });
     if (res.ok) {
       const data = await res.json();
@@ -427,7 +427,7 @@ ipcMain.handle('notify-desktop', (_event, { title, body }) => {
   try {
     if (Notification.isSupported()) {
       const n = new Notification({
-        title: title || 'BOZKURT.GG',
+        title: title || 'WINGMAN.GG',
         body: body || 'Yeni maç verisi güncellendi!',
         icon: path.join(__dirname, 'icon.png')
       });

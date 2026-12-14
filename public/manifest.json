@@ -1,7 +1,7 @@
 {
-  "name": "BOZKURT.GG — Valorant, LoL & E-Spor Tracker",
-  "short_name": "BOZKURT.GG",
-  "description": "Türkiye'nin Yerli E-Spor & Canlı Valorant / LoL İstatistik Platformu",
+  "name": "WINGMAN.GG — Valorant, LoL & Esports Tracker",
+  "short_name": "WINGMAN.GG",
+  "description": "Canlı Valorant & LoL İstatistik, Taktik Analiz ve Espor Asistanı",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait-primary",

@@ -2,9 +2,9 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 set "PATH=%PATH%;C:\Program Files\nodejs"
-title BOZKURT.GG - Web Modu
+title WINGMAN.GG - Web Modu
 echo ======================================================
-echo    BOZKURT.GG (Web / Tarayici Modu Baslatiliyor...)
+echo    WINGMAN.GG (Web / Tarayici Modu Baslatiliyor...)
 echo ======================================================
 echo.
 echo Tarayici otomatik acilacaktir: http://127.0.0.1:5173

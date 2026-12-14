@@ -1,6 +1,6 @@
-# BOZKURT.GG — Google Play Store & Apple App Store Yayın Rehberi
+# WINGMAN.GG — Google Play Store & Apple App Store Yayın Rehberi
 
-**BOZKURT.GG** artık tek kod tabanından hem **Android (Google Play Store)** hem **iOS (Apple App Store)** hem de **Windows (.exe) & Web** olarak derlenebilir!
+**WINGMAN.GG** artık tek kod tabanından hem **Android (Google Play Store)** hem **iOS (Apple App Store)** hem de **Windows (.exe) & Web** olarak derlenebilir!
 
 ---
 
@@ -27,4 +27,4 @@
 ---
 
 ## 3. Mağaza Ücreti Ödemeden Anında Telefona Kurma (PWA)
-- Projeyi Vercel'de yayınladığında (`https://bozkurt-gg.vercel.app`) hem Android Chrome hem iPhone Safari'de **"Ana Ekrana Ekle"** diyerek tam ekran BOZKURT.GG mobil uygulamasını anında kullanabilirsin!
+- Projeyi Vercel'de yayınladığında hem Android Chrome hem iPhone Safari'de **"Ana Ekrana Ekle"** diyerek tam ekran WINGMAN.GG mobil uygulamasını anında kullanabilirsin!

@@ -49,7 +49,7 @@ export default async function handler(req, res) {
             {
               parts: [
                 {
-                  text: `Sen BOZKURT.GG'nin samimi, enerjik Türk e-spor koçusun ("kanka" diye hitap et, kısa ve net 2-3 cümle taktik ver). Oyuncu verisi: [${String(statsSummary).slice(0, 400)}]. Oyuncunun sorusu: ${cleanText}`
+                  text: `Sen WINGMAN.GG'nin samimi, enerjik e-spor koçusun ("kanka" diye hitap et, kısa ve net 2-3 cümle taktik ver). Oyuncu verisi: [${String(statsSummary).slice(0, 400)}]. Oyuncunun sorusu: ${cleanText}`
                 }
               ]
             }

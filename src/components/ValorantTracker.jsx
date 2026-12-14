@@ -288,7 +288,7 @@ export default function ValorantTracker({
                 </span>
               ) : (
                 <span className="text-slate-400 font-medium flex items-center gap-1 bg-white/5 px-2.5 py-0.5 rounded-full border border-white/5">
-                  <span>BOZKURT.GG Motoru Aktif</span>
+                  <span>WINGMAN.GG Motoru Aktif</span>
                 </span>
               )}
             </div>

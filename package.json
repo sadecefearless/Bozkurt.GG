@@ -1,10 +1,10 @@
 {
-  "name": "bozkurt-gg",
+  "name": "wingman-gg",
   "version": "1.0.0",
-  "description": "BOZKURT.GG — Türkiye'nin Yerli E-Spor & İstatistik Platformu",
+  "description": "WINGMAN.GG — Global Esports & Live Game Companion",
   "author": {
-    "name": "BOZKURT.GG",
-    "email": "destek@bozkurt.gg"
+    "name": "WINGMAN.GG",
+    "email": "support@wingman.gg"
   },
   "main": "electron/main.js",
   "type": "module",
@@ -22,9 +22,9 @@
     "mobile:ios": "vite build && npx cap sync ios && npx cap open ios"
   },
   "build": {
-    "appId": "com.bozkurtgg.tracker",
-    "productName": "BOZKURT.GG",
-    "copyright": "Copyright © 2026 BOZKURT.GG",
+    "appId": "com.wingmangg.tracker",
+    "productName": "WINGMAN.GG",
+    "copyright": "Copyright © 2026 WINGMAN.GG",
     "directories": {
       "output": "release"
     },
@@ -35,7 +35,7 @@
     ],
     "win": {
       "icon": "build/icon.png",
-      "legalTrademarks": "BOZKURT.GG",
+      "legalTrademarks": "WINGMAN.GG",
       "requestedExecutionLevel": "asInvoker",
       "target": [
         {
@@ -57,7 +57,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "BOZKURT.GG"
+      "shortcutName": "WINGMAN.GG"
     },
     "asar": true
   },

@@ -1,4 +1,4 @@
-# BOZKURT.GG — Ücretsiz Web Yayını (Vercel) Rehberi
+# WINGMAN.GG — Ücretsiz Web Yayını (Vercel) Rehberi
 
 Arkadaşlarına `.exe` dosyası göndermeden tarayıcıdan direkt **link** atmak istersen 2 dakikada ücretsiz yayınlayabilirsin:
 
@@ -9,4 +9,4 @@ Arkadaşlarına `.exe` dosyası göndermeden tarayıcıdan direkt **link** atmak
    - **Value:** Kendi `HDEV-...` anahtarın
 4. **Deploy** butonuna bas.
 
-Artık BOZKURT.GG web sürümü `api/henrik.js` sunucu proxy'si üzerinden güvenli şekilde çalışır, API anahtarın tarayıcıda görünmez ve arkadaşların hiçbir ayar yapmadan kendi Riot ID'lerini aratabilir!
+Artık WINGMAN.GG web sürümü `api/henrik.js` sunucu proxy'si üzerinden güvenli şekilde çalışır, API anahtarın tarayıcıda görünmez ve arkadaşların hiçbir ayar yapmadan kendi Riot ID'lerini aratabilir!

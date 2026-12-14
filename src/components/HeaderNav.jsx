@@ -142,26 +142,23 @@ export default function HeaderNav({
 
   return (
     <header className="bg-[#0b0e14] border-b border-white/10 select-none z-50">
-      {/* ROW 1: BOZKURT.GG Logo + Game Selector + Language Switcher + Get Premium + Red Sign In */}
+      {/* ROW 1: WINGMAN.GG Logo + Game Selector + Language Switcher + Get Premium + Red Sign In */}
       <div className="h-11 flex items-center justify-between px-3 sm:px-4 text-xs border-b border-white/5 titlebar-drag-region">
-        {/* Left: BOZKURT.GG Logo & Games List */}
+        {/* Left: WINGMAN.GG Logo & Games List */}
         <div className="flex items-center gap-4 titlebar-no-drag overflow-x-auto no-scrollbar">
           <div
             onClick={handleLogoClick}
             className="flex items-center gap-2 cursor-pointer flex-shrink-0 group"
-            title="BOZKURT.GG — Türkiye'nin Yerli E-Spor Platformu"
+            title="WINGMAN.GG — Esports Analytics & Live Companion"
           >
             <img
-              src="./favicon.svg"
-              alt="BOZKURT.GG"
-              className="w-7 h-7 rounded-lg shadow-[0_0_14px_rgba(239,68,68,0.65)] group-hover:scale-105 transition"
+              src="./icon.png"
+              alt="WINGMAN.GG"
+              className="w-7 h-7 rounded-lg shadow-[0_0_14px_rgba(239,68,68,0.65)] group-hover:scale-105 transition object-cover"
             />
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-white text-base tracking-wider font-['Teko'] uppercase leading-none">
-                BOZKURT<span className="text-red-500">.GG</span>
-              </span>
-              <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-600/20 text-red-400 border border-red-500/30 font-black tracking-wider">
-                TR
+                WINGMAN<span className="text-red-500">.GG</span>
               </span>
             </div>
           </div>
@@ -206,7 +203,7 @@ export default function HeaderNav({
             title="Tema Rengini Değiştir"
           >
             {[
-              { id: 'crimson', color: '#ff4655', label: 'BOZKURT Kırmızı' },
+              { id: 'crimson', color: '#ff4655', label: 'WINGMAN Kırmızı' },
               { id: 'cyber', color: '#06b6d4', label: 'Siber Mavi' },
               { id: 'gold', color: '#eab308', label: 'Altın Şampiyon' }
             ].map((th) => (
@@ -345,12 +342,10 @@ export default function HeaderNav({
               <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-[#0d121c] border border-white/15 shadow-2xl z-[80] overflow-hidden animate-fade-in">
                 <div className="p-4 bg-gradient-to-r from-[#170c12] via-[#0d121c] to-[#0a101d] border-b border-white/10 flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-val-red/20 border border-val-red/40 flex items-center justify-center text-white font-black">
-                      🐺
-                    </div>
+                    <img src="./icon.png" alt="WINGMAN.GG" className="w-10 h-10 rounded-xl border border-val-red/40 object-cover" />
                     <div>
                       <div className="text-xs font-black text-white">
-                        {linkedAccount.riotId || 'BOZKURT.GG Hesabı'}
+                        {linkedAccount.riotId || 'WINGMAN.GG Hesabı'}
                       </div>
                       <div className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
                         <ShieldCheck className="w-3 h-3" />

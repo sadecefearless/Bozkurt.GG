@@ -196,7 +196,7 @@ export default function SettingsModal({
             <div>
               <div className="font-bold text-white flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>BOZKURT.GG Canlı Veri Motoru</span>
+                <span>WINGMAN.GG Canlı Veri Motoru</span>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 Valorant, LoL ve AI Koç bağlantıları otomatik olarak yönetilir.

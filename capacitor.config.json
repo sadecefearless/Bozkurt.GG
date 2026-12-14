@@ -1,6 +1,6 @@
 {
-  "appId": "com.bozkurtgg.app",
-  "appName": "BOZKURT.GG",
+  "appId": "com.wingmangg.app",
+  "appName": "WINGMAN.GG",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {

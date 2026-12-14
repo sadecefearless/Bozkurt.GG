@@ -143,7 +143,7 @@ export default function SquadAndAimView({ onSelectPlayer }) {
             </div>
             <div>
               <h3 className="text-xl font-black text-white uppercase tracking-wider font-['Teko'] leading-none">
-                BOZKURT SQUAD — ARKADAŞ GRUBU LİGİ
+                WINGMAN SQUAD — ARKADAŞ GRUBU LİGİ
               </h3>
               <p className="text-xs text-slate-400">
                 Ekibinin Riot ID'lerini ekle, herkesin canlı rankını, K/D'sini ve haftalık MVP'sini tek tabloda gör!

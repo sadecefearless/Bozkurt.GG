@@ -346,10 +346,10 @@ export default function ValorantMapsView() {
 
       ctx.fillStyle = '#ff4655';
       ctx.font = 'bold 26px Segoe UI';
-      ctx.fillText(`BOZKURT.GG • ${currentMap.name} 2D TAKTİK PLANI`, 24, 42);
+      ctx.fillText(`WINGMAN.GG • ${currentMap.name} 2D TAKTİK PLANI`, 24, 42);
 
       const link = document.createElement('a');
-      link.download = `BOZKURT-${currentMap.name}-Taktik.png`;
+      link.download = `WINGMAN-${currentMap.name}-Taktik.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     };

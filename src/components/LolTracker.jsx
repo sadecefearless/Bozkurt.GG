@@ -67,8 +67,6 @@ export default function LolTracker({
   const setAutoRunes = lcuOptions?.setAutoRunes || (() => {});
   const autoSpells = lcuOptions?.autoSpells ?? true;
   const setAutoSpells = lcuOptions?.setAutoSpells || (() => {});
-  const autoAccept = lcuOptions?.autoAccept ?? true;
-  const setAutoAccept = lcuOptions?.setAutoAccept || (() => {});
   const autoSwitch = lcuOptions?.autoSwitch ?? true;
   const setAutoSwitch = lcuOptions?.setAutoSwitch || (() => {});
 
@@ -79,8 +77,8 @@ export default function LolTracker({
     if (!dmg || dmg.count === 0) return;
     const text =
       side === 'ally'
-        ? `[BOZKURT.GG] Bizim Takım Hasar Dağılımı: %${dmg.ad} AD | %${dmg.ap} AP | %${dmg.tr} Gerçek Hasar`
-        : `[BOZKURT.GG] Karşı Takım Hasar Dağılımı: %${dmg.ad} AD | %${dmg.ap} AP | %${dmg.tr} Gerçek Hasar`;
+        ? `[WINGMAN.GG] Bizim Takım Hasar Dağılımı: %${dmg.ad} AD | %${dmg.ap} AP | %${dmg.tr} Gerçek Hasar`
+        : `[WINGMAN.GG] Karşı Takım Hasar Dağılımı: %${dmg.ad} AD | %${dmg.ap} AP | %${dmg.tr} Gerçek Hasar`;
 
     if (window.electronAPI?.lolLcuSendChat) {
       const res = await window.electronAPI.lolLcuSendChat(text);
@@ -159,7 +157,7 @@ export default function LolTracker({
 
     ctx.fillStyle = '#c8aa6e';
     ctx.font = '900 26px Segoe UI';
-    ctx.fillText('BOZKURT.GG  •  LEAGUE OF LEGENDS KARTI', 74, 82);
+    ctx.fillText('WINGMAN.GG  •  LEAGUE OF LEGENDS KARTI', 74, 82);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 58px Segoe UI';
@@ -190,7 +188,7 @@ export default function LolTracker({
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = 'bold 20px Segoe UI';
-    ctx.fillText('BOZKURT LOL SKORU', 630, 226);
+    ctx.fillText('WINGMAN LOL SKORU', 630, 226);
     ctx.fillStyle = '#facc15';
     ctx.font = '900 62px Segoe UI';
     ctx.fillText(`${score}`, 630, 298);
@@ -226,10 +224,10 @@ export default function LolTracker({
     ctx.fillText(`Sunucu: ${playerData?.region || region.toUpperCase()}  •  En İyi Şampiyon: ${topChamps[0]?.name || '—'}  •  Seviye ${playerData?.level || 1}`, 48, 572);
     ctx.fillStyle = '#c8aa6e';
     ctx.font = '900 22px Segoe UI';
-    ctx.fillText('BOZKURT.GG', 1005, 572);
+    ctx.fillText('WINGMAN.GG', 1005, 572);
 
     const link = document.createElement('a');
-    link.download = `BOZKURT-LOL-${pName}-${pTag}.png`;
+    link.download = `WINGMAN-LOL-${pName}-${pTag}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
     setPngDone(true);
@@ -247,20 +245,20 @@ export default function LolTracker({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: 'BOZKURT.GG • LoL',
+          username: 'WINGMAN.GG • LoL',
           embeds: [
             {
               title: `⚔️ ${playerData?.name || 'Faker'}#${playerData?.tag || 'T1'} — League of Legends Profili`,
               color: 13150830,
               fields: [
                 { name: 'Derece', value: `${currentRank.tier} (${currentRank.lp} LP)`, inline: true },
-                { name: 'BOZKURT Skoru', value: `${coaching?.score || 750}/1000 (${coaching?.gradeInfo?.grade || 'A'})`, inline: true },
+                { name: 'WINGMAN Skoru', value: `${coaching?.score || 750}/1000 (${coaching?.gradeInfo?.grade || 'A'})`, inline: true },
                 { name: 'Kazanma %', value: `%${currentRank.winRate} (${currentRank.wins}G ${currentRank.losses}M)`, inline: true },
                 { name: 'KDA', value: String(stats.kda), inline: true },
                 { name: 'CS / Dk', value: String(stats.csPerMin), inline: true },
                 { name: 'Skora Katkı', value: `%${stats.killParticipation}`, inline: true }
               ],
-              footer: { text: 'BOZKURT.GG • Multi-Game Tracker' }
+              footer: { text: 'WINGMAN.GG • Multi-Game Tracker' }
             }
           ]
         })
@@ -288,8 +286,7 @@ export default function LolTracker({
   const handleScanClient = async () => {
     if (!window.electronAPI?.lolLcuPoll) return;
     setScanning(true);
-    const res = await window.electronAPI.lolLcuPoll({ autoRunes, autoSpells, autoAccept });
-    setLcuStatus(res);
+    await window.electronAPI.lolLcuPoll({ autoRunes, autoSpells });
     setScanning(false);
   };
 
@@ -313,7 +310,7 @@ export default function LolTracker({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-black text-white uppercase tracking-wider">
-                  BOZKURT LOL OTO-ASİSTAN (BLITZ MODU)
+                  WINGMAN LOL OTO-ASİSTAN (BLITZ MODU)
                 </span>
                 <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
                   lcuStatus?.running
@@ -324,12 +321,12 @@ export default function LolTracker({
                 </span>
               </div>
               <p className="text-[11px] text-slate-300 mt-0.5">
-                {lcuStatus?.message || 'LoL istemcisini açtığınızda şampiyonunuzu ve rolünüzü otomatik algılayıp rün sayfasını (BOZKURT: Şampiyon Rol) oyuna aktarır.'}
+                {lcuStatus?.message || 'LoL istemcisini açtığınızda şampiyonunuzu ve rolünüzü otomatik algılayıp rün sayfasını (WINGMAN: Şampiyon Rol) oyuna aktarır.'}
               </p>
             </div>
           </div>
 
-          {/* Toggles: Oto Rün | Oto Büyü | Oto Maç Kabul | Oto Maç Geçişi */}
+          {/* Toggles: Oto Rün | Oto Büyü | Oto Maç Geçişi */}
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
             <button
               type="button"
@@ -348,15 +345,6 @@ export default function LolTracker({
               }`}
             >
               Oto Büyü: {autoSpells ? 'AÇIK' : 'KAPALI'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAutoAccept(!autoAccept)}
-              className={`px-3 py-1.5 rounded-lg border transition cursor-pointer ${
-                autoAccept ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300' : 'bg-black/40 border-white/10 text-slate-400'
-              }`}
-            >
-              Oto Kabul: {autoAccept ? 'AÇIK' : 'KAPALI'}
             </button>
             <button
               type="button"
@@ -726,7 +714,7 @@ export default function LolTracker({
                 )}
               </div>
               <span className="text-[11px] font-bold text-slate-400">
-                BOZKURT.GG • League of Legends
+                WINGMAN.GG • League of Legends
               </span>
             </div>
 
@@ -808,7 +796,7 @@ export default function LolTracker({
                 <div className="flex items-center gap-2">
                   <Shield className="w-4 h-4 text-lol-gold" />
                   <h3 className="text-xl font-black text-white uppercase tracking-wider font-['Teko'] leading-none">
-                    BOZKURT LOL SKORU & AKILLI PERFORMANS ANALİZİ
+                    WINGMAN LOL SKORU & AKILLI PERFORMANS ANALİZİ
                   </h3>
                 </div>
                 <span className={`text-xs font-black px-2.5 py-0.5 rounded-lg border ${coaching.gradeInfo.bg} ${coaching.gradeInfo.color}`}>
@@ -1042,7 +1030,7 @@ export default function LolTracker({
           ) : (
             <div className="p-4 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300 flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-lol-gold flex-shrink-0" />
-              <span>Canlı yerel tarama için BOZKURT.GG Masaüstü (.exe) uygulamasını kullanın ve LoL istemcisini açın.</span>
+              <span>Canlı yerel tarama için WINGMAN.GG Masaüstü (.exe) uygulamasını kullanın ve LoL istemcisini açın.</span>
             </div>
           )}
         </div>

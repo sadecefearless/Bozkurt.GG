@@ -81,7 +81,7 @@ export default function MatchDetailModal({ isOpen, onClose, match, onSelectPlaye
   const mapBg = MAP_SPLASHES[details.map] || MAP_SPLASHES.Lotus;
 
   const handleShare = () => {
-    navigator.clipboard?.writeText(`BOZKURT.GG | ${details.map} (${details.teamAScore}:${details.teamBScore})`);
+    navigator.clipboard?.writeText(`WINGMAN.GG | ${details.map} (${details.teamAScore}:${details.teamBScore})`);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -98,20 +98,20 @@ export default function MatchDetailModal({ isOpen, onClose, match, onSelectPlaye
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: 'BOZKURT.GG',
+          username: 'WINGMAN.GG',
           embeds: [
             {
-              title: `🐺 ${details.map} — ${details.teamAScore} : ${details.teamBScore} (${details.mode})`,
+              title: `🦅 ${details.map} — ${details.teamAScore} : ${details.teamBScore} (${details.mode})`,
               color: match?.won ? 1096065 : 16729685,
               fields: [
-                { name: 'Oyuncu', value: me ? `${me.name}#${me.tag} (${me.agent})` : 'BOZKURT.GG', inline: true },
+                { name: 'Oyuncu', value: me ? `${me.name}#${me.tag} (${me.agent})` : 'WINGMAN.GG', inline: true },
                 { name: 'K / D / A', value: me ? `${me.k} / ${me.d} / ${me.a}` : '—', inline: true },
                 { name: 'ACS / HS%', value: me ? `${me.acs} ACS • %${me.hs} HS` : '—', inline: true },
-                { name: 'BOZKURT Skoru', value: me ? `${me.trs} / 1000` : '—', inline: true },
+                { name: 'WINGMAN Skoru', value: me ? `${me.trs} / 1000` : '—', inline: true },
                 { name: 'Ortalama Rank', value: details.avgRank || '—', inline: true },
                 { name: 'Süre', value: details.duration || '—', inline: true }
               ],
-              footer: { text: 'BOZKURT.GG • Canlı Riot Verisi' }
+              footer: { text: 'WINGMAN.GG • Canlı Riot Verisi' }
             }
           ]
         })

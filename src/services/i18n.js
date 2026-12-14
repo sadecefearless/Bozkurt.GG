@@ -1,4 +1,4 @@
-// BOZKURT.GG Automatic Localization (TR for Turkey, EN for International users)
+// WINGMAN.GG Automatic Localization (TR for Turkey, EN for International users)
 
 export function detectDefaultLanguage() {
   const saved = localStorage.getItem('bozkurt_lang');

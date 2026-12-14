@@ -1,4 +1,4 @@
-// Vercel Serverless Function: Desktop App Version & Direct Update Feed for BOZKURT.GG
+// Vercel Serverless Function: Desktop App Version & Direct Update Feed for WINGMAN.GG
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -15,6 +15,6 @@ export default async function handler(req, res) {
     ok: true,
     version: latestVersion,
     downloadUrl,
-    releaseNotes: 'BOZKURT.GG v1.0.0 — Vercel Canlı Proxy, LoL Gerçek Riot API, Alt+B Overlay ve Sesli AI Koç.'
+    releaseNotes: 'WINGMAN.GG v1.0.0 — Global Esports Analytics, LoL LCU Companion, Alt+B Overlay ve Sesli AI Koç.'
   });
 }

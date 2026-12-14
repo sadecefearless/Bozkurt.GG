@@ -75,7 +75,7 @@ export default async function handler(req, res) {
   // Optional automatic instant email delivery via Resend API
   let emailSent = false;
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
-  const mailFrom = (process.env.MAIL_FROM || 'BOZKURT.GG VIP <onboarding@resend.dev>').trim();
+  const mailFrom = (process.env.MAIL_FROM || 'WINGMAN.GG VIP <onboarding@resend.dev>').trim();
 
   if (resendKey && customerEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
     try {
@@ -88,16 +88,16 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           from: mailFrom,
           to: [customerEmail],
-          subject: `🐺 BOZKURT.GG ${tierLabel} Kodunuz Hazır!`,
+          subject: `🦅 WINGMAN.GG ${tierLabel} Kodunuz Hazır!`,
           html: `
             <div style="font-family:Segoe UI,sans-serif;background:#07090e;color:#f8fafc;padding:32px;border-radius:16px;max-width:520px;margin:auto;">
-              <h2 style="color:#facc15;margin:0 0 12px;">🐺 BOZKURT.GG VIP Siparişiniz Onaylandı!</h2>
+              <h2 style="color:#facc15;margin:0 0 12px;">🦅 WINGMAN.GG VIP Siparişiniz Onaylandı!</h2>
               <p style="color:#cbd5e1;font-size:14px;">Satın aldığınız <strong>${tierLabel}</strong> lisans kodunuz aşağıdadır:</p>
               <div style="background:#0e131e;border:1px solid #facc15;border-radius:12px;padding:18px;text-align:center;font-family:Consolas,monospace;font-size:24px;font-weight:900;color:#facc15;letter-spacing:2px;margin:20px 0;">
                 ${key}
               </div>
               <p style="color:#94a3b8;font-size:13px;line-height:1.6;">
-                BOZKURT.GG uygulamasında <strong>Premium / VIP</strong> sekmesine girip bu kodu etkinleştirebilirsiniz.
+                WINGMAN.GG uygulamasında <strong>Premium / VIP</strong> sekmesine girip bu kodu etkinleştirebilirsiniz.
                 Aynı Wi-Fi ağı veya aynı Google hesabıyla hem bilgisayarınızda hem telefonunuzda kullanabilirsiniz.
               </p>
             </div>
@@ -115,6 +115,6 @@ export default async function handler(req, res) {
     days,
     customerEmail: customerEmail || null,
     emailSent,
-    message: `BOZKURT.GG ${tierLabel} kodu otomatik olarak üretildi!`
+    message: `WINGMAN.GG ${tierLabel} kodu otomatik olarak üretildi!`
   });
 }

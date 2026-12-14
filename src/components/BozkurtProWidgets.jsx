@@ -317,7 +317,7 @@ export function ObsOverlayModal({ isOpen, onClose, playerData }) {
   if (!isOpen || !playerData) return null;
 
   const lastChange = playerData.mmrHistory?.[0]?.change;
-  const overlayText = `BOZKURT.GG | ${playerData.name}#${playerData.tag} • ${playerData.currentRank?.ratingText || '—'} (${playerData.currentRank?.rr ?? 0} KP) | ${playerData.stats?.wins ?? 0}W - ${playerData.stats?.losses ?? 0}L (%${playerData.stats?.winRate ?? 0})`;
+  const overlayText = `WINGMAN.GG | ${playerData.name}#${playerData.tag} • ${playerData.currentRank?.ratingText || '—'} (${playerData.currentRank?.rr ?? 0} KP) | ${playerData.stats?.wins ?? 0}W - ${playerData.stats?.losses ?? 0}L (%${playerData.stats?.winRate ?? 0})`;
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(overlayText);
@@ -351,7 +351,7 @@ export function ObsOverlayModal({ isOpen, onClose, playerData }) {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-black text-val-red tracking-wider font-['Teko'] uppercase">
-                  BOZKURT.GG
+                  WINGMAN.GG
                 </span>
                 <span className="text-xs font-bold text-white">
                   {playerData.name}#{playerData.tag}
@@ -406,7 +406,7 @@ export function BozkurtScoreCoachingCard({ coaching }) {
         <div className="flex items-center gap-2">
           <Shield className="w-4 h-4 text-val-red" />
           <h3 className="text-lg font-black text-white uppercase tracking-wider font-['Teko'] leading-none">
-            BOZKURT SKORU & AKILLI MAÇ KARNESİ
+            WINGMAN SKORU & AKILLI MAÇ KARNESİ
           </h3>
         </div>
         <span className={`text-xs font-black px-2.5 py-0.5 rounded-lg border ${gradeInfo.bg} ${gradeInfo.color}`}>
@@ -704,7 +704,7 @@ export function LiveRiotRadarView({ playerData, onSelectPlayer }) {
               <p className="text-xs text-slate-400 mt-1">
                 {isDesktop
                   ? 'Bilgisayarındaki açık Valorant istemcisini otomatik algılar — sıfır sahte veri'
-                  : 'Otomatik yerel Riot Client algılaması için BOZKURT.GG Masaüstü (.exe) uygulamasını kullanın'}
+                  : 'Otomatik yerel Riot Client algılaması için WINGMAN.GG Masaüstü (.exe) uygulamasını kullanın'}
               </p>
             </div>
           </div>
@@ -877,7 +877,7 @@ export function DailySessionCard({ playerData }) {
 
   const handleTestNotify = async () => {
     const latest = dayMatches[0];
-    const title = `🐺 BOZKURT.GG • ${playerData.name}#${playerData.tag}`;
+    const title = `🦅 WINGMAN.GG • ${playerData.name}#${playerData.tag}`;
     const body = `${latestDay.date} Oturumu: ${w}W - ${l}L (${sessionKp >= 0 ? `+${sessionKp}` : sessionKp} KP) • Son Maç: ${latest?.map || ''} (${latest?.score || ''})`;
     if (isDesktop) {
       await window.electronAPI.notifyDesktop({ title, body });
@@ -963,7 +963,7 @@ export function SharePlayerCardModal({ isOpen, onClose, playerData }) {
     // Brand Header
     ctx.fillStyle = '#ff4655';
     ctx.font = '900 28px Segoe UI, sans-serif';
-    ctx.fillText('BOZKURT.GG  •  CANLI VALORANT KARTI', 74, 82);
+    ctx.fillText('WINGMAN.GG  •  CANLI VALORANT KARTI', 74, 82);
 
     // Player Name & Tag
     ctx.fillStyle = '#ffffff';
@@ -995,7 +995,7 @@ export function SharePlayerCardModal({ isOpen, onClose, playerData }) {
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = 'bold 20px Segoe UI';
-    ctx.fillText('BOZKURT SKORU', 630, 226);
+    ctx.fillText('WINGMAN SKORU', 630, 226);
     ctx.fillStyle = '#facc15';
     ctx.font = '900 62px Segoe UI';
     ctx.fillText(`${score}`, 630, 298);
@@ -1039,10 +1039,10 @@ export function SharePlayerCardModal({ isOpen, onClose, playerData }) {
     );
     ctx.fillStyle = '#ff4655';
     ctx.font = '900 22px Segoe UI';
-    ctx.fillText('BOZKURT.GG', 1005, 572);
+    ctx.fillText('WINGMAN.GG', 1005, 572);
 
     const link = document.createElement('a');
-    link.download = `BOZKURT-${playerData.name}-${playerData.tag}.png`;
+    link.download = `WINGMAN-${playerData.name}-${playerData.tag}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
     setDownloaded(true);
@@ -1055,7 +1055,7 @@ export function SharePlayerCardModal({ isOpen, onClose, playerData }) {
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
             <ImageIcon className="w-5 h-5 text-val-red" />
-            <h3 className="text-base font-black text-white">Paylaşılabilir BOZKURT.GG Oyuncu Kartı (.PNG)</h3>
+            <h3 className="text-base font-black text-white">Paylaşılabilir WINGMAN.GG Oyuncu Kartı (.PNG)</h3>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-white/5 hover:bg-val-red text-slate-300 hover:text-white transition">
             <X className="w-4 h-4" />
@@ -1066,13 +1066,13 @@ export function SharePlayerCardModal({ isOpen, onClose, playerData }) {
         <div className="rounded-2xl p-5 bg-gradient-to-br from-[#07090e] via-[#111625] to-[#260a10] border border-val-red/40 space-y-4 shadow-xl">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[10px] font-black text-val-red tracking-widest uppercase">BOZKURT.GG • CANLI KART</div>
+              <div className="text-[10px] font-black text-val-red tracking-widest uppercase">WINGMAN.GG • CANLI KART</div>
               <div className="text-xl font-black text-white">
                 {playerData.name} <span className="text-slate-400 text-sm">#{playerData.tag}</span>
               </div>
             </div>
             <div className="text-right">
-              <div className="text-xs font-bold text-slate-400">BOZKURT SKORU</div>
+              <div className="text-xs font-bold text-slate-400">WINGMAN SKORU</div>
               <div className="text-2xl font-black text-yellow-400">{score} <span className="text-emerald-400">({grade})</span></div>
             </div>
           </div>
@@ -1143,20 +1143,20 @@ export function DiscordWebhookModal({ isOpen, onClose, playerData }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: 'BOZKURT.GG',
+          username: 'WINGMAN.GG',
           embeds: [
             {
-              title: `🐺 ${playerData.name}#${playerData.tag} — Canlı Valorant Profili`,
+              title: `🦅 ${playerData.name}#${playerData.tag} — Canlı Valorant Profili`,
               color: 16729685,
               fields: [
                 { name: 'Mevcut Derece', value: `${playerData.currentRank?.ratingText || '—'} (${playerData.currentRank?.rr ?? 0} KP)`, inline: true },
-                { name: 'BOZKURT Skoru', value: `${score} / 1000 (${grade})`, inline: true },
+                { name: 'WINGMAN Skoru', value: `${score} / 1000 (${grade})`, inline: true },
                 { name: 'Kazanma %', value: `%${playerData.stats?.winRate ?? 0} (${playerData.stats?.wins ?? 0}W - ${playerData.stats?.losses ?? 0}L)`, inline: true },
                 { name: 'K/D Oranı', value: `${playerData.stats?.kd ?? 0}`, inline: true },
                 { name: 'HS%', value: `%${playerData.stats?.headshotPct ?? 0}`, inline: true },
                 { name: 'Hasar/Tur (ADR)', value: `${playerData.stats?.adr ?? 0}`, inline: true }
               ],
-              footer: { text: 'BOZKURT.GG • Canlı Riot Verisi' }
+              footer: { text: 'WINGMAN.GG • Canlı Riot Verisi' }
             }
           ]
         })

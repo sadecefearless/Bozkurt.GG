@@ -12,6 +12,6 @@
   </defs>
   <rect width="128" height="128" rx="28" fill="url(#bg)"/>
   <rect x="5" y="5" width="118" height="118" rx="24" fill="none" stroke="url(#gold)" stroke-width="4" opacity="0.85"/>
-  <path d="M26 88 L22 44 L46 62 L64 32 L82 62 L106 44 L102 88 Z" fill="url(#gold)"/>
-  <rect x="26" y="92" width="76" height="10" rx="5" fill="url(#gold)"/>
+  <path d="M18 36 L38 42 L50 76 L64 46 L78 76 L90 42 L110 36 L88 94 L72 94 L64 72 L56 94 L40 94 Z" fill="url(#gold)"/>
+  <path d="M64 24 L70 36 L64 44 L58 36 Z" fill="#38bdf8"/>
 </svg>

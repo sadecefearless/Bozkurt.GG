@@ -86,7 +86,7 @@ export default function AiCoachView({ activeGame = 'valorant', playerData, isPro
   const [chatMessages, setChatMessages] = useState([
     {
       role: 'ai',
-      text: 'Selam kanka! Ben BOZKURT Gemini Espor Koçun. Valorant veya LoL hakkında ne sorarsan gerçek istatistiklerine bakıp cevaplıyorum — istersen sesli de okurum!'
+      text: 'Selam kanka! Ben WINGMAN Gemini Espor Koçun. Valorant veya LoL hakkında ne sorarsan gerçek istatistiklerine bakıp cevaplıyorum — istersen sesli de okurum!'
     }
   ]);
 
@@ -127,7 +127,7 @@ export default function AiCoachView({ activeGame = 'valorant', playerData, isPro
                 {
                   parts: [
                     {
-                      text: `Sen BOZKURT.GG'nin samimi, enerjik Türk e-spor koçusun ("kanka" diye hitap et, kısa ve net 2-3 cümle taktik ver). Oyuncu verisi: [${statsSummary}]. Oyuncunun sorusu: ${q}`
+                      text: `Sen WINGMAN.GG'nin samimi, enerjik e-spor koçusun ("kanka" diye hitap et, kısa ve net 2-3 cümle taktik ver). Oyuncu verisi: [${statsSummary}]. Oyuncunun sorusu: ${q}`
                     }
                   ]
                 }
@@ -908,7 +908,7 @@ export default function AiCoachView({ activeGame = 'valorant', playerData, isPro
               ) : (
                 <button
                   type="button"
-                  onClick={() => speakAdvice('Selam kanka! BOZKURT yapay zeka koçun hazır. Maçta arkandayım, birlikte lig atlıyoruz!')}
+                  onClick={() => speakAdvice('Selam kanka! WINGMAN yapay zeka koçun hazır. Maçta arkandayım, birlikte lig atlıyoruz!')}
                   className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-purple-600/30 hover:bg-purple-600 border border-purple-500/40 text-white font-bold text-[11px] transition cursor-pointer"
                 >
                   <Play className="w-3 h-3" />

@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="/admin-icon.svg" />
     <link rel="apple-touch-icon" href="/icon.png" />
     <link rel="manifest" href="/admin-manifest.json" />
-    <title>BOZKURT.GG — Web Yönetici Paneli</title>
+    <title>WINGMAN.GG — Web Yönetici Paneli</title>
     <style>
       :root {
         --bg: #07090e;
@@ -91,8 +91,8 @@
     <!-- Strict Password Gate (Zero Hints) -->
     <div class="login-wrap" id="loginWrap">
       <form class="login-card" id="loginForm">
-        <img src="/admin-icon.svg" alt="BOZKURT Admin" width="60" height="60" style="border-radius:16px;" />
-        <h1 style="font-size:20px;margin:14px 0 6px;">BOZKURT.GG YÖNETİM</h1>
+        <img src="/admin-icon.svg" alt="WINGMAN Admin" width="60" height="60" style="border-radius:16px;" />
+        <h1 style="font-size:20px;margin:14px 0 6px;">WINGMAN.GG YÖNETİM</h1>
         <p style="font-size:12px;color:#94a3b8;margin:0 0 18px;">Yetkili sunucu güvenlik anahtarınızı girin.</p>
         <input id="secretInput" type="password" placeholder="Yönetici Şifresi..." autocomplete="current-password" required />
         <button class="btn btn-gold" type="submit">🔒 Giriş Yap</button>
@@ -106,7 +106,7 @@
         <div class="brand">
           <img src="/admin-icon.svg" alt="" width="44" height="44" style="border-radius:12px;" />
           <div>
-            <h1 style="margin:0;font-size:20px;">BOZKURT.GG • WEB YÖNETİM PANELİ</h1>
+            <h1 style="margin:0;font-size:20px;">WINGMAN.GG • WEB YÖNETİM PANELİ</h1>
             <div style="font-size:12px;color:#94a3b8;">Telefonundan veya tarayıcıdan 7/24 canlı VIP kod üret &amp; yönet</div>
           </div>
         </div>
@@ -202,7 +202,7 @@
       const saveVault = (v) => localStorage.setItem(VAULT_KEY, JSON.stringify(v));
 
       const msgText = (k, label) =>
-        `🐺 BOZKURT.GG ${label} kodun hazır!\n\n🔑 VIP Kodun: ${k}\n\nUygulamada Premium / VIP sekmesinden aktif edebilirsin. Aynı Wi-Fi veya aynı Google hesabıyla hem PC'de hem telefonunda kullanabilirsin!`;
+        `🦅 WINGMAN.GG ${label} kodun hazır!\n\n🔑 VIP Kodun: ${k}\n\nUygulamada Premium / VIP sekmesinden aktif edebilirsin. Aynı Wi-Fi veya aynı Google hesabıyla hem PC'de hem telefonunda kullanabilirsin!`;
 
       function renderVault() {
         const list = loadVault();
@@ -331,7 +331,7 @@
         if (!lastBulk) return;
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([lastBulk], { type: 'text/plain;charset=utf-8' }));
-        a.download = `bozkurt-stok-${new Date().toISOString().slice(0, 10)}.txt`;
+        a.download = `wingman-stok-${new Date().toISOString().slice(0, 10)}.txt`;
         a.click();
       });
 
