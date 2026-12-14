@@ -25,11 +25,13 @@ export default function DownloadView({ onBackHome, onOpenPremium }) {
   };
 
   const handleWindowsDownload = () => {
+    if (window.electronAPI?.isDesktop) {
+      openExternal(releaseUrl);
+      return;
+    }
     const link = document.createElement('a');
     link.href = releaseUrl;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.setAttribute('download', 'BOZKURT.GG.Setup.1.0.0.exe');
+    link.setAttribute('download', 'BOZKURT.GG Setup 1.0.0.exe');
     document.body.appendChild(link);
     link.click();
     link.remove();

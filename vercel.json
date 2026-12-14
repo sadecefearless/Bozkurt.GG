@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/indir",
+      "destination": "https://jlvn7acudzyvhkuu.public.blob.vercel-storage.com/BOZKURT.GG%20Setup%201.0.0.exe?download=1",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/((?!api/|assets/|.*\\..*).*)", "destination": "/index.html" }
