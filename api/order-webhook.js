@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { resolveVipPlan, generateBzkKey, sendVipLicenseEmail } from './_vipHelper.js';
+import { getRedisConfig, resolveVipPlan, generateBzkKey, sendVipLicenseEmail } from './_vipHelper.js';
 
 // Vercel Serverless Function: Unified Payment & VIP Delivery Handler
 // Supports via rewrite / ?provider=...:
@@ -191,6 +191,236 @@ async function handleShopierCallback(req, res) {
   }
 }
 
+const STOCK_POOL_TIERS = [
+  { id: 'weekly', tierChar: 'W', label: 'Haftalık VIP (7 Gün)' },
+  { id: 'monthly', tierChar: 'M', label: 'Aylık VIP (30 Gün)' },
+  { id: 'annual', tierChar: 'Y', label: 'Yıllık Pro (365 Gün)' },
+  { id: 'lifetime', tierChar: 'V', label: 'VIP Sınırsız (Ömür Boyu)' }
+];
+const MIN_POOL_THRESHOLD = 25;
+const TARGET_POOL_SIZE = 100;
+const memStockPool = globalThis.__wingmanStockPool || (globalThis.__wingmanStockPool = {});
+
+async function readPoolKeys(tierId) {
+  const { url, token } = getRedisConfig();
+  const storageKey = `wingman:pool:${tierId}`;
+  if (url && token) {
+    try {
+      const resp = await fetch(`${url}/get/${encodeURIComponent(storageKey)}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json?.result) {
+          const parsed = typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+          if (Array.isArray(parsed)) return parsed;
+        }
+        return [];
+      }
+    } catch (_) {}
+  }
+  return Array.isArray(memStockPool[storageKey]) ? memStockPool[storageKey] : [];
+}
+
+async function savePoolKeys(tierId, list) {
+  const { url, token } = getRedisConfig();
+  const storageKey = `wingman:pool:${tierId}`;
+  memStockPool[storageKey] = list;
+  if (url && token) {
+    try {
+      await fetch(`${url}/set/${encodeURIComponent(storageKey)}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(list)
+      });
+    } catch (_) {}
+  }
+}
+
+async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTest = false }) {
+  const discordUrl = (process.env.ADMIN_DISCORD_WEBHOOK || '').trim();
+  const discordUserId = (process.env.ADMIN_DISCORD_USER_ID || '').replace(/[<@!>\s]/g, '');
+  const tgToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const tgChatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const adminEmail = (process.env.ADMIN_NOTIFY_EMAIL || '').trim();
+  const mailFrom = (process.env.MAIL_FROM || 'WINGMAN.GG Stok <onboarding@resend.dev>').trim();
+
+  const textMsg = isTest
+    ? `✅ WINGMAN.GG Stok Bildirim Testi: Bildirim kanalınız aktif! Havuz 25 kodun altına düştüğünde otomatik +100 kod üretilip size buradan haber verilecek.`
+    : `⚠️ WINGMAN.GG Stok Uyarısı: "${tierCfg.label}" paketinde kalan VIP kodu ${countBefore} adede düştü! Sistem otomatik olarak +${added} yeni kod üretip stoğu ${countAfter} adede çıkardı — bilginiz olsun.`;
+
+  const jobs = [];
+  if (discordUrl.startsWith('https://discord.com/api/webhooks/')) {
+    const mentionPrefix = /^\d{15,22}$/.test(discordUserId) ? `<@${discordUserId}> ` : '';
+    jobs.push(
+      fetch(discordUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'WINGMAN.GG Stok Botu',
+          content: mentionPrefix ? `${mentionPrefix}${isTest ? 'Bildirim testi başarılı!' : 'VIP stok azaldı, otomatik yenilendi!'}` : undefined,
+          allowed_mentions: /^\d{15,22}$/.test(discordUserId) ? { users: [discordUserId] } : undefined,
+          embeds: [
+            {
+              title: isTest ? '✅ Stok Bildirim Testi' : '⚠️ VIP Stok Azaldı — Otomatik Yenilendi!',
+              description: textMsg,
+              color: isTest ? 3447003 : 15844367,
+              fields: isTest
+                ? []
+                : [
+                    { name: 'Paket', value: tierCfg.label, inline: true },
+                    { name: 'Kalan', value: `${countBefore} kod`, inline: true },
+                    { name: 'Yeni Stok', value: `${countAfter} kod (+${added})`, inline: true }
+                  ],
+              timestamp: new Date().toISOString()
+            }
+          ]
+        })
+      })
+    );
+  }
+
+  if (tgToken && tgChatId) {
+    jobs.push(
+      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: tgChatId, text: textMsg })
+      })
+    );
+  }
+
+  if (resendKey && adminEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail)) {
+    jobs.push(
+      fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: mailFrom,
+          to: [adminEmail],
+          subject: isTest ? '✅ WINGMAN.GG Stok Bildirim Testi' : `⚠️ ${tierCfg.label} Stok Yenilendi (${countBefore} → ${countAfter})`,
+          html: `<p style="font-family:Segoe UI,sans-serif;font-size:15px;">${textMsg}</p>`
+        })
+      })
+    );
+  }
+
+  if (jobs.length > 0) {
+    await Promise.allSettled(jobs);
+  }
+  return jobs.length;
+}
+
+async function ensureAndReplenishTier(
+  tierCfg,
+  minCount = MIN_POOL_THRESHOLD,
+  targetCount = TARGET_POOL_SIZE,
+  notifyOnReplenish = true
+) {
+  const current = await readPoolKeys(tierCfg.id);
+  const countBefore = current.length;
+  const existingSet = new Set(current);
+  let replenished = 0;
+  let notifiedChannels = 0;
+  if (countBefore < minCount) {
+    while (current.length < targetCount) {
+      const candidate = generateBzkKey(tierCfg.tierChar);
+      if (!existingSet.has(candidate)) {
+        existingSet.add(candidate);
+        current.push(candidate);
+        replenished++;
+      }
+    }
+    await savePoolKeys(tierCfg.id, current);
+    if (notifyOnReplenish && countBefore > 0 && replenished > 0) {
+      notifiedChannels = await sendLowStockAlert({
+        tierCfg,
+        countBefore,
+        countAfter: current.length,
+        added: replenished
+      });
+    }
+  }
+  return { keys: current, replenished, notifiedChannels };
+}
+
+async function handleStockPool(req, res) {
+  const expectedSecret = (process.env.WEBHOOK_SECRET || process.env.ADMIN_SECRET || '').trim();
+  const providedSecret = String(
+    req.headers['x-webhook-secret'] || req.query?.secret || req.body?.secret || ''
+  ).trim();
+  if (!expectedSecret || providedSecret !== expectedSecret) {
+    return res.status(403).json({ ok: false, error: 'Yetkisiz istek (WEBHOOK_SECRET / ADMIN_SECRET gerekli).' });
+  }
+
+  if (req.query?.testAlert === '1') {
+    const sentTo = await sendLowStockAlert({ tierCfg: STOCK_POOL_TIERS[1], isTest: true });
+    return res.status(200).json({
+      ok: true,
+      tested: true,
+      channelsTriggered: sentTo,
+      message: sentTo > 0
+        ? `${sentTo} bildirim kanalına test mesajı gönderildi!`
+        : 'Vercel env içinde ADMIN_DISCORD_WEBHOOK, TELEGRAM_BOT_TOKEN+TELEGRAM_CHAT_ID veya ADMIN_NOTIFY_EMAIL henüz tanımlı değil.'
+    });
+  }
+
+  // Plain-text batch export for pasting into Itemsatis / Shopier stock
+  const downloadTier = String(req.query?.download || '').toLowerCase();
+  if (req.method === 'GET' && downloadTier) {
+    const cfg = STOCK_POOL_TIERS.find((t) => t.id === downloadTier) || STOCK_POOL_TIERS[1];
+    const takeCount = Math.max(1, Math.min(500, parseInt(req.query?.count, 10) || 100));
+    const { keys } = await ensureAndReplenishTier(cfg, takeCount, takeCount + TARGET_POOL_SIZE, false);
+    const exported = keys.splice(0, takeCount);
+    await savePoolKeys(cfg.id, keys);
+    await ensureAndReplenishTier(cfg, MIN_POOL_THRESHOLD, TARGET_POOL_SIZE, false);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${cfg.id}-vip-stok.txt"`);
+    return res.status(200).send(exported.join('\n') + '\n');
+  }
+
+  // Pop 1 unused key for external webhook / partner automation and auto-refill pool
+  const body = parseBody(req);
+  const action = String(req.query?.action || body?.action || '').toLowerCase();
+  if (req.method === 'POST' || action === 'pop') {
+    const tierHint = String(req.query?.tier || body?.tier || 'monthly').toLowerCase();
+    const cfg = STOCK_POOL_TIERS.find((t) => t.id === tierHint) || STOCK_POOL_TIERS[1];
+    const { keys } = await ensureAndReplenishTier(cfg, 1, TARGET_POOL_SIZE, false);
+    const key = keys.shift();
+    await savePoolKeys(cfg.id, keys);
+    const after = await ensureAndReplenishTier(cfg, MIN_POOL_THRESHOLD, TARGET_POOL_SIZE, true);
+    return res.status(200).json({
+      ok: true,
+      tier: cfg.id,
+      label: cfg.label,
+      key,
+      remainingInPool: after.keys.length,
+      autoReplenished: after.replenished,
+      notifiedChannels: after.notifiedChannels
+    });
+  }
+
+  // Status & auto-replenish check across all 4 tiers
+  const pools = {};
+  for (const cfg of STOCK_POOL_TIERS) {
+    const { keys, replenished, notifiedChannels } = await ensureAndReplenishTier(
+      cfg,
+      MIN_POOL_THRESHOLD,
+      TARGET_POOL_SIZE,
+      true
+    );
+    pools[cfg.id] = { label: cfg.label, available: keys.length, autoReplenished: replenished, notifiedChannels };
+  }
+  return res.status(200).json({
+    ok: true,
+    storage: getRedisConfig().url ? 'upstash-redis' : 'memory',
+    minThreshold: MIN_POOL_THRESHOLD,
+    targetPoolSize: TARGET_POOL_SIZE,
+    pools
+  });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -201,6 +431,7 @@ export default async function handler(req, res) {
   if (provider === 'paytr-token') return handlePaytrToken(req, res);
   if (provider === 'paytr-callback') return handlePaytrCallback(req, res);
   if (provider === 'shopier-callback') return handleShopierCallback(req, res);
+  if (provider === 'stock-pool') return handleStockPool(req, res);
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 

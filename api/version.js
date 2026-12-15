@@ -18,7 +18,8 @@ function renderHealthHtml({ service, version, host, timestamp, checks }) {
     { key: 'upstashRedis', label: 'Upstash Redis (Kalıcı VIP DB)', desc: 'Cihaz eşleşmelerini kalıcı saklama (Opsiyonel)', ok: checks.upstashRedis, required: false },
     { key: 'shopierOsb', label: 'Shopier OSB Webhook', desc: 'Sipariş sonrası otomatik e-posta teslimi (Opsiyonel)', ok: checks.shopierOsb, required: false },
     { key: 'paytrLive', label: 'PayTR iFrame Ödeme', desc: 'Kurumsal kart ödeme altyapısı (Şimdilik askıda)', ok: checks.paytrLive, required: false },
-    { key: 'resendEmail', label: 'Resend Otomatik E-Posta', desc: 'VIP kodunu alıcıya mail atma (Opsiyonel)', ok: checks.resendEmail, required: false }
+    { key: 'resendEmail', label: 'Resend Otomatik E-Posta', desc: 'VIP kodunu alıcıya mail atma (Opsiyonel)', ok: checks.resendEmail, required: false },
+    { key: 'stockAlerts', label: 'Stok Azalma Bildirimi (Discord/Telegram)', desc: 'Havuz 25 altına düşünce sana mesaj atar', ok: checks.stockAlerts, required: false }
   ];
 
   const coreHealthy = rows.filter((r) => r.required).every((r) => r.ok);
@@ -144,7 +145,12 @@ export default async function handler(req, res) {
         (env.PAYTR_MERCHANT_KEY || '').trim() &&
         (env.PAYTR_MERCHANT_SALT || '').trim()
       ),
-      resendEmail: Boolean((env.RESEND_API_KEY || '').trim())
+      resendEmail: Boolean((env.RESEND_API_KEY || '').trim()),
+      stockAlerts: Boolean(
+        (env.ADMIN_DISCORD_WEBHOOK || '').trim() ||
+        ((env.TELEGRAM_BOT_TOKEN || '').trim() && (env.TELEGRAM_CHAT_ID || '').trim()) ||
+        ((env.RESEND_API_KEY || '').trim() && (env.ADMIN_NOTIFY_EMAIL || '').trim())
+      )
     };
     const payload = {
       ok: true,
