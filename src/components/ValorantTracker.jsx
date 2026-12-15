@@ -28,7 +28,7 @@ import {
   Tv
 } from 'lucide-react';
 import { VALORANT_ARSENAL } from '../services/mockData';
-import { getValorantMatchesByMode } from '../services/api';
+import { getValorantMatchesByMode, getValorantMatchDetail } from '../services/api';
 import { getT } from '../services/i18n';
 import AiCoachView from './AiCoachView';
 import LineupVaultView from './LineupVaultView';
@@ -62,6 +62,7 @@ import {
 export default function ValorantTracker({
   playerData,
   liveLobby,
+  valClientLive,
   activeTab,
   onSearch,
   searchQuery,
@@ -77,6 +78,7 @@ export default function ValorantTracker({
   const [selectedWeapon, setSelectedWeapon] = useState(VALORANT_ARSENAL[0]);
   const [region, setRegion] = useState('tr');
   const [profileSubTab, setProfileSubTab] = useState('overview');
+  const [lineupTargetMap, setLineupTargetMap] = useState('');
   const [selectedPlatform, setSelectedPlatform] = useState('pc');
   const [selectedSeason, setSelectedSeason] = useState('V26: A6');
   const [selectedMode, setSelectedMode] = useState('competitive');
@@ -91,7 +93,10 @@ export default function ValorantTracker({
   const playerKey = playerData ? `${playerData.name}#${playerData.tag}` : '';
   React.useEffect(() => {
     setModeExtraMatches({});
-    setSelectedMode('competitive');
+    const hasComp = playerData?.groupedMatches?.length > 0;
+    const hasAll = playerData?.allMatchesGrouped?.length > 0;
+    setSelectedMode(!hasComp && hasAll ? 'all' : 'competitive');
+    setShowAllMatches(false);
     setMatchFilterResult('all');
     setMatchFilterAgent('all');
     setMatchFilterMap('all');
@@ -99,10 +104,10 @@ export default function ValorantTracker({
 
   const handleSelectMode = async (modeId) => {
     setSelectedMode(modeId);
+    setShowAllMatches(false);
     if (!playerData || modeId === 'competitive') return;
-    // Already have matches for this mode from initial load or previous click?
-    const existing = playerData.modeMatches?.[modeId] || modeExtraMatches[modeId];
-    if (existing && existing.length > 0) return;
+    // Skip only if we already fetched dedicated full history for this mode
+    if (Array.isArray(modeExtraMatches[modeId])) return;
 
     setIsModeLoading(true);
     const apiKey = localStorage.getItem('henrik_api_key');
@@ -118,6 +123,28 @@ export default function ValorantTracker({
   };
   const [showMoreStats, setShowMoreStats] = useState(true);
   const [selectedMatchDetail, setSelectedMatchDetail] = useState(null);
+  const [isMatchDetailLoading, setIsMatchDetailLoading] = useState(false);
+
+  const handleOpenMatchDetail = async (matchObj) => {
+    if (!matchObj) return;
+    if (matchObj.rawLobby || !matchObj.id || String(matchObj.id).startsWith('stored-')) {
+      setSelectedMatchDetail(matchObj);
+      return;
+    }
+    setSelectedMatchDetail(matchObj);
+    setIsMatchDetailLoading(true);
+    const apiKey = localStorage.getItem('henrik_api_key');
+    const fullMatch = await getValorantMatchDetail(
+      matchObj.id,
+      playerData?.name,
+      playerData?.tag,
+      apiKey
+    );
+    if (fullMatch) {
+      setSelectedMatchDetail(fullMatch);
+    }
+    setIsMatchDetailLoading(false);
+  };
   const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [isObsOpen, setIsObsOpen] = useState(false);
   const [isShareCardOpen, setIsShareCardOpen] = useState(false);
@@ -186,10 +213,11 @@ export default function ValorantTracker({
   const gameModes = [
     { id: 'competitive', label: t.modeCompetitive },
     { id: 'unrated', label: t.modeUnrated },
-    { id: 'deathmatch', label: t.modeDeathmatch },
     { id: 'swiftplay', label: t.modeSwiftplay },
+    { id: 'deathmatch', label: t.modeDeathmatch },
     { id: 'spikerush', label: t.modeSpikeRush },
-    { id: 'premier', label: t.modePremier }
+    { id: 'premier', label: t.modePremier },
+    { id: 'all', label: t.modeAll }
   ];
 
   const seasons = ['V26: A6', 'V26: A5', 'V26: A4', 'Tüm Sezonlar'];
@@ -205,6 +233,85 @@ export default function ValorantTracker({
 
   return (
     <div className="space-y-6">
+      {/* Live Valorant Client Detection Banner (PREGAME / INGAME Map & Lineup Quick-Launch) */}
+      {valClientLive?.running && (valClientLive.state === 'PREGAME' || valClientLive.state === 'INGAME') && (() => {
+        const detectedMap = valClientLive.map || '';
+        const flatMatches = (playerData?.allMatchesGrouped || playerData?.groupedMatches || []).flatMap((g) => g.matches || []);
+        const mapAgentStats = {};
+        if (detectedMap && flatMatches.length > 0) {
+          for (const m of flatMatches) {
+            if (String(m.map || '').toLowerCase() !== detectedMap.toLowerCase()) continue;
+            if (!mapAgentStats[m.agent]) mapAgentStats[m.agent] = { agent: m.agent, icon: m.agentIcon, games: 0, wins: 0 };
+            mapAgentStats[m.agent].games += 1;
+            if (m.won) mapAgentStats[m.agent].wins += 1;
+          }
+        }
+        const bestMapAgents = Object.values(mapAgentStats)
+          .sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || b.games - a.games)
+          .slice(0, 3);
+
+        return (
+          <div className="rounded-2xl bg-gradient-to-r from-[#ff4655]/15 via-[#0f172a] to-[#0b1322] border border-[#ff4655]/40 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-lg">
+            <div className="flex items-start sm:items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#ff4655]/20 border border-[#ff4655]/40 flex items-center justify-center flex-shrink-0">
+                <Target className="w-5 h-5 text-[#ff4655] animate-pulse" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-[#ff4655] text-white">
+                    {valClientLive.state === 'PREGAME' ? 'AJAN SEÇİMİ ALGILANDI' : 'CANLI MAÇ'}
+                  </span>
+                  <span className="text-sm font-black text-white">
+                    {detectedMap || 'Valorant'} {valClientLive.queue ? `• ${valClientLive.queue}` : ''}
+                  </span>
+                  {valClientLive.score && (
+                    <span className="text-xs font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded">
+                      Skor: {valClientLive.score}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  {bestMapAgents.length > 0
+                    ? `${detectedMap} en iyi ajanların: ${bestMapAgents.map((a) => `${a.agent} (%${Math.round((a.wins / a.games) * 100)} WR)`).join(' • ')}`
+                    : valClientLive.message}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {detectedMap && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLineupTargetMap(detectedMap);
+                    if (playerData) {
+                      setProfileSubTab('lineups');
+                    } else if (onChangeTab) {
+                      onChangeTab('lineups');
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-[#ff4655] hover:bg-red-600 text-white text-xs font-black transition cursor-pointer"
+                >
+                  🎯 {detectedMap} Lineup&apos;larını Aç
+                </button>
+              )}
+              {!playerData && valClientLive.playerName && valClientLive.playerTag && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const q = `${valClientLive.playerName}#${valClientLive.playerTag}`;
+                    setSearchQuery(q);
+                    onSearch(q, region);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  Kendi Profilimi Aç
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* If No Player Loaded & on Overview Tab: Render the Exact Tracker.gg Landing Page from Screenshot! */}
       {(!activeTab || activeTab === 'overview') && !playerData && !isLoading && (
         <ValorantLandingView
@@ -385,6 +492,16 @@ export default function ValorantTracker({
                     className="px-4 py-1.5 rounded-lg bg-val-red hover:bg-red-600 text-white font-extrabold text-xs shadow-[0_0_15px_rgba(255,70,85,0.5)] transition cursor-pointer"
                   >
                     {t.claimProfile}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSearch(`${playerData.name}#${playerData.tag}`, region, true)}
+                    disabled={isLoading}
+                    title="Canlı Riot verilerini önbelleksiz yeniden çek"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/60 hover:bg-white/10 border border-white/15 text-xs font-bold text-slate-200 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${isLoading ? 'animate-spin' : ''}`} />
+                    <span>{lang === 'tr' ? 'Yenile' : 'Refresh'}</span>
                   </button>
                   <button
                     type="button"
@@ -627,7 +744,11 @@ export default function ValorantTracker({
           {profileSubTab === 'crosshairs' ? (
             <CrosshairStudioView isPro={isPro} onOpenUpgrade={onOpenUpgrade} />
           ) : profileSubTab === 'lineups' ? (
-            <LineupVaultView isPro={isPro} onOpenUpgrade={onOpenUpgrade} />
+            <LineupVaultView
+              isPro={isPro}
+              onOpenUpgrade={onOpenUpgrade}
+              initialMap={lineupTargetMap || valClientLive?.map || ''}
+            />
           ) : profileSubTab === 'encounters' ? (
             <EncountersView
               encounters={playerData.encounters}
@@ -927,10 +1048,12 @@ export default function ValorantTracker({
                 {(() => {
                   const rawModeGroups =
                     selectedMode === 'competitive'
-                      ? playerData.groupedMatches && playerData.groupedMatches.length > 0
-                        ? playerData.groupedMatches
-                        : []
-                      : (modeExtraMatches[selectedMode]?.length > 0
+                      ? playerData.groupedMatches || []
+                      : selectedMode === 'all'
+                      ? (Array.isArray(modeExtraMatches.all)
+                          ? modeExtraMatches.all
+                          : playerData.allMatchesGrouped) || []
+                      : (Array.isArray(modeExtraMatches[selectedMode])
                           ? modeExtraMatches[selectedMode]
                           : playerData.modeMatches?.[selectedMode]) || [];
 
@@ -952,7 +1075,18 @@ export default function ValorantTracker({
                     })
                     .filter((g) => g.matches.length > 0);
 
-                  const visibleGroups = showAllMatches ? activeModeGroups : activeModeGroups.slice(0, 3);
+                  // Show at least 35 matches upfront by default (10-15+ more than Tracker.gg!), expandable up to 100+
+                  let defaultGroupCount = 0;
+                  let accDefaultMatches = 0;
+                  for (const grp of activeModeGroups) {
+                    defaultGroupCount += 1;
+                    accDefaultMatches += grp.matches.length;
+                    if (accDefaultMatches >= 35) break;
+                  }
+                  const totalFilteredMatches = activeModeGroups.reduce((acc, g) => acc + g.matches.length, 0);
+                  const visibleGroups = showAllMatches ? activeModeGroups : activeModeGroups.slice(0, defaultGroupCount);
+                  const visibleMatchCount = visibleGroups.reduce((acc, g) => acc + g.matches.length, 0);
+                  const hiddenMatchCount = Math.max(0, totalFilteredMatches - visibleMatchCount);
 
                   return (
                     <div className="space-y-4">
@@ -961,7 +1095,9 @@ export default function ValorantTracker({
                           {gameModes.find((m) => m.id === selectedMode)?.label} Maçları ({selectedSeason})
                         </h3>
                         <span className="text-[11px] text-slate-400 font-semibold">
-                          Toplam {activeModeGroups.reduce((acc, g) => acc + g.matches.length, 0)} karşılaşma gösteriliyor
+                          {visibleMatchCount === totalFilteredMatches
+                            ? `Toplam ${totalFilteredMatches} karşılaşma gösteriliyor`
+                            : `${visibleMatchCount} / ${totalFilteredMatches} karşılaşma gösteriliyor`}
                         </span>
                       </div>
 
@@ -1097,7 +1233,7 @@ export default function ValorantTracker({
                                 return (
                                   <div
                                     key={m.id}
-                                    onClick={() => setSelectedMatchDetail(m)}
+                                    onClick={() => handleOpenMatchDetail(m)}
                                     className={`p-3 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 transition-all hover:bg-white/[0.06] cursor-pointer border-l-4 ${
                                       isWin
                                         ? 'border-l-emerald-500 bg-[#09161a]/35'
@@ -1210,7 +1346,7 @@ export default function ValorantTracker({
                       )}
 
                       {/* View All Matches Button */}
-                      {activeModeGroups.length > 2 && (
+                      {activeModeGroups.length > defaultGroupCount && (
                         <button
                           type="button"
                           onClick={() => setShowAllMatches(!showAllMatches)}
@@ -1218,7 +1354,7 @@ export default function ValorantTracker({
                         >
                           {showAllMatches
                             ? 'Daha Az Maç Göster ▲'
-                            : `Tüm Attığın Maçları Gör (+${activeModeGroups.length - 2} Gün Daha) ▼`}
+                            : `Tüm Attığın Maçları Gör (+${hiddenMatchCount} Maç • +${activeModeGroups.length - defaultGroupCount} Gün Daha) ▼`}
                         </button>
                       )}
                     </div>
@@ -1381,6 +1517,7 @@ export default function ValorantTracker({
         <LineupVaultView
           isPro={isPro}
           onOpenUpgrade={onOpenUpgrade}
+          initialMap={lineupTargetMap || valClientLive?.map || ''}
         />
       )}
 
@@ -1471,8 +1608,12 @@ export default function ValorantTracker({
       {/* FULL TRACKER.GG MATCH SCOREBOARD MODAL (Click any of the 10 players to open their profile!) */}
       <MatchDetailModal
         isOpen={!!selectedMatchDetail}
-        onClose={() => setSelectedMatchDetail(null)}
+        onClose={() => {
+          setSelectedMatchDetail(null);
+          setIsMatchDetailLoading(false);
+        }}
         match={selectedMatchDetail}
+        isLoading={isMatchDetailLoading}
         onSelectPlayer={(q) => {
           setProfileSubTab('overview');
           setSearchQuery(q);

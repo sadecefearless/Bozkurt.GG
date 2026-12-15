@@ -181,7 +181,7 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
 
   const handleQuickActivate = (plan) => {
     setSelectedPlan(plan.id);
-    const checkoutBase = APP_CONFIG.CHECKOUT_URL;
+    const checkoutBase = APP_CONFIG.SHOPIER_URL || APP_CONFIG.ITEMSATS_URL || APP_CONFIG.CHECKOUT_URL;
     if (checkoutBase) {
       const sep = checkoutBase.includes('?') ? '&' : '?';
       window.open(`${checkoutBase}${sep}plan=${encodeURIComponent(plan.id)}`, '_blank', 'noopener,noreferrer');
@@ -192,7 +192,7 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
     } else {
       setStatusMsg({
         type: 'info',
-        text: `${plan.name} (${plan.price}) seçildi. Satın alma sonrası size verilen BZK-... VIP kodunu aşağıdaki lisans kutusuna girerek aktif edin.`
+        text: `${plan.name} (${plan.price}) seçildi. Shopier veya İtemSatış üzerinden aldığınız BZK-... VIP kodunu aşağıdaki lisans kutusuna girerek aktif edin.`
       });
     }
   };
@@ -511,6 +511,16 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
             {/* Shopier */}
             <span className="px-3 py-1 rounded-lg bg-purple-600/20 text-purple-300 border border-purple-500/30 text-xs font-extrabold">
               Shopier Güvenli Ödeme
+            </span>
+
+            {/* İtemSatış */}
+            <span className="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-extrabold">
+              İtemSatış Güvencesi
+            </span>
+
+            {/* PayTR (Standby) */}
+            <span className="px-3 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-xs font-extrabold">
+              PayTR (Yakında)
             </span>
 
             {/* İninal */}

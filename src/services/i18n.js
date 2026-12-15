@@ -53,6 +53,7 @@ export const TRANSLATIONS = {
     modeSwiftplay: 'Tam Gaz',
     modeSpikeRush: "Spike'a Hücum",
     modePremier: 'Premier',
+    modeAll: 'Tüm Modlar',
     allActs: 'Tüm Sezonlar',
     // Section Headers
     currentRatingHeader: 'MEVCUT DERECE',
@@ -121,6 +122,7 @@ export const TRANSLATIONS = {
     modeSwiftplay: 'Swiftplay',
     modeSpikeRush: 'Spike Rush',
     modePremier: 'Premier',
+    modeAll: 'All Modes',
     allActs: 'All Acts',
     // Section Headers
     currentRatingHeader: 'CURRENT RATING',

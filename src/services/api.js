@@ -134,14 +134,52 @@ async function henrikFetch(apiPath, apiKey = null) {
 }
 
 function mapModeToKey(modeStr = '') {
-  const m = modeStr.toLowerCase();
-  if (m.includes('competitive')) return 'competitive';
-  if (m.includes('swiftplay')) return 'swiftplay';
-  if (m.includes('unrated')) return 'unrated';
+  const m = String(modeStr || '').toLowerCase();
+  if (m === 'all' || m.includes('tüm')) return 'all';
+  if (m.includes('competitive') || m.includes('dereceli') || m.includes('rekabet')) return 'competitive';
+  if (m.includes('swiftplay') || m.includes('tam gaz')) return 'swiftplay';
+  if (m.includes('unrated') || m.includes('derecesiz')) return 'unrated';
   if (m.includes('spike')) return 'spikerush';
-  if (m.includes('deathmatch')) return 'deathmatch';
+  if (m.includes('deathmatch') || m.includes('ölüm')) return 'deathmatch';
   if (m.includes('premier')) return 'premier';
   return 'unrated';
+}
+
+const AGENT_UUID_BY_NAME = {
+  jett: 'add6443a-41bd-e414-f6ad-e58d267f4e95',
+  reyna: 'a3bfb853-43b2-7238-a4f1-ad90e9e46bcc',
+  raze: 'f94c3b30-42be-e959-889c-5aa313dba261',
+  phoenix: 'eb93336a-449b-9c1b-0a54-a891f7921d69',
+  neon: 'bb2a4828-46eb-8cd1-e765-15848195d751',
+  yoru: '7f94d92c-4234-0a36-9646-3a87eb8b5c89',
+  iso: '0e38b510-41a8-5780-5e8f-568b2a4f2d6c',
+  waylay: 'df1cb487-4902-002e-5c17-d28e83e78588',
+  sova: '320b2a48-4d9b-a075-30f1-1f93a9b638fa',
+  skye: '6f2a04ca-43e0-be17-7f36-b3908627744d',
+  breach: '5f8d3a7f-467b-97f3-062c-13acf203c006',
+  fade: 'dade69b4-4f5a-8528-247b-219e5a1facd6',
+  gekko: 'e370fa57-4757-3604-3648-499e1f642d3f',
+  'kay/o': '601dbbe7-43ce-be57-2a40-4abd24953621',
+  tejo: 'b444168c-4e35-8076-db47-ef9bf368f384',
+  cypher: '117ed9e3-49f3-6512-3ccf-0cada7e3823b',
+  killjoy: '1e58de9c-4950-5125-93e9-a0aee9f98746',
+  sage: '569fdd95-4d10-43ab-ca70-79becc718b46',
+  chamber: '22697a3d-45bf-8dd7-4fec-84a9e28c69d7',
+  deadlock: 'cc8b64c8-4b25-4ff9-6e7f-37b4da43d235',
+  vyse: 'efba5359-4016-a1e5-7626-b1ae76895940',
+  omen: '8e253930-4c05-31dd-1b6c-968525494517',
+  brimstone: '9f0d8ba9-4140-b941-57d3-a7ad57c6b417',
+  viper: '707eab51-4836-f488-046a-cda6bf494859',
+  astra: '41fb69c1-4189-7b37-f117-bcaf1e96f1bf',
+  harbor: '95b78ed7-4637-86d9-7e41-71ba8c293152',
+  clove: '1dbf2edd-4729-0984-3115-daa5eed44993'
+};
+
+function getAgentIconUrl(agentName = 'Jett', characterId = null, explicitIcon = null) {
+  if (explicitIcon) return explicitIcon;
+  if (characterId) return `https://media.valorant-api.com/agents/${characterId}/displayicon.png`;
+  const uuid = AGENT_UUID_BY_NAME[String(agentName || '').toLowerCase()] || AGENT_UUID_BY_NAME.jett;
+  return `https://media.valorant-api.com/agents/${uuid}/displayicon.png`;
 }
 
 function formatShortDate(gameStartPatched = '') {
@@ -153,6 +191,138 @@ function formatShortDate(gameStartPatched = '') {
     }
   }
   return gameStartPatched.split(' ').slice(0, 2).join(' ') || 'Son Maç';
+}
+
+function formatIsoShortDate(isoStr = '') {
+  if (!isoStr) return 'Son Maç';
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return 'Son Maç';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${months[dt.getMonth()]} ${dt.getDate()}`;
+}
+
+function dedupeRawV3Matches(matchLists = []) {
+  const seen = new Set();
+  const merged = [];
+  for (const list of matchLists) {
+    if (!Array.isArray(list)) continue;
+    for (const m of list) {
+      const id = m?.metadata?.matchid;
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      merged.push(m);
+    }
+  }
+  return merged;
+}
+
+function convertStoredMatchesToParsed(storedList = [], fallbackModeKey = 'competitive', defaultTierInfo = VALORANT_TIER_MAP[0]) {
+  if (!Array.isArray(storedList) || storedList.length === 0) return [];
+  const parsed = [];
+  for (let idx = 0; idx < storedList.length; idx++) {
+    const item = storedList[idx];
+    const meta = item?.meta;
+    const st = item?.stats;
+    if (!meta || !st) continue;
+
+    const matchId = meta.id || meta.matchid || `stored-${idx}`;
+    const rawMode = meta.mode || fallbackModeKey || 'Competitive';
+    const modeKey = mapModeToKey(rawMode);
+    const mapName = typeof meta.map === 'string' ? meta.map : meta.map?.name || 'Ascent';
+    const agentName = typeof st.character === 'string' ? st.character : st.character?.name || 'Jett';
+    const agentIcon = getAgentIconUrl(agentName, st.character?.id);
+
+    const myTeamKey = (st.team || 'Red').toLowerCase();
+    const redRounds = item?.teams?.red ?? 0;
+    const blueRounds = item?.teams?.blue ?? 0;
+    const roundsWon = myTeamKey === 'blue' ? blueRounds : redRounds;
+    const roundsLost = myTeamKey === 'blue' ? redRounds : blueRounds;
+    const isDm = modeKey === 'deathmatch';
+    const roundsPlayed = Math.max(redRounds + blueRounds, 1);
+
+    const k = st.kills || 0;
+    const d = st.deaths || 0;
+    const a = st.assists || 0;
+    const head = st.shots?.head || 0;
+    const body = st.shots?.body || 0;
+    const leg = st.shots?.leg || 0;
+    const dmgMade = st.damage?.made || 0;
+    const dmgReceived = st.damage?.received || 0;
+    const scoreVal = st.score || 0;
+
+    const acs = isDm ? scoreVal : Math.round(scoreVal / roundsPlayed);
+    const ddDelta = Math.round((dmgMade - dmgReceived) / roundsPlayed);
+    const matchHs = Math.round((head / Math.max(head + body + leg, 1)) * 100);
+    const won = isDm ? k >= 40 : roundsWon > roundsLost;
+    const scoreDisplay = isDm && roundsWon === 0 && roundsLost === 0 ? `${k} : 40` : `${roundsWon} : ${roundsLost}`;
+
+    const tierMeta = st.tier ? (VALORANT_TIER_MAP[st.tier] || defaultTierInfo) : defaultTierInfo;
+    const startedMs = meta.started_at ? new Date(meta.started_at).getTime() : 0;
+    const shortDate = formatIsoShortDate(meta.started_at);
+
+    const trs = calcBozkurtScore({
+      acs,
+      kd: k / Math.max(d, 1),
+      hs: matchHs,
+      ddDelta,
+      won,
+      fk: 0,
+      rounds: roundsPlayed
+    });
+    const badges = [];
+    if (k >= 25) badges.push('25+ Kills');
+
+    parsed.push({
+      id: matchId,
+      modeKey,
+      modeName: rawMode,
+      agent: agentName,
+      agentIcon,
+      map: mapName,
+      placement: 'Özet',
+      timeAgo: `${shortDate} // ${rawMode}`,
+      rankTier: tierMeta?.name || defaultTierInfo?.name || 'Derecesiz',
+      rankIcon: tierMeta?.icon || defaultTierInfo?.icon,
+      score: scoreDisplay,
+      won,
+      trs,
+      grade: getBozkurtGrade(trs).grade,
+      badges,
+      kd: parseFloat((k / Math.max(d, 1)).toFixed(1)),
+      kills: k,
+      deaths: d,
+      assists: a,
+      fk: 0,
+      fd: 0,
+      head,
+      body,
+      leg,
+      dmgMade,
+      roundsPlayed,
+      kda: `${k} / ${d} / ${a}`,
+      ddDelta: ddDelta >= 0 ? `+${ddDelta}` : `${ddDelta}`,
+      hs: matchHs,
+      acs,
+      dateLabel: shortDate,
+      timestamp: Number.isFinite(startedMs) && startedMs > 0 ? startedMs : Date.now() - idx * 60000,
+      rawLobby: null,
+      isStoredSummary: true
+    });
+  }
+  return parsed;
+}
+
+function mergeParsedMatches(primary = [], secondary = [], limit = 40) {
+  const byId = new Map();
+  for (const m of primary) {
+    if (m?.id && !byId.has(m.id)) byId.set(m.id, m);
+  }
+  for (const m of secondary) {
+    if (m?.id && !byId.has(m.id)) byId.set(m.id, m);
+  }
+  return [...byId.values()]
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+    .slice(0, limit);
 }
 
 function calcBozkurtScore({ acs = 0, kd = 1, hs = 15, ddDelta = 0, won = false, fk = 0, rounds = 1 }) {
@@ -235,17 +405,22 @@ function computeRealStatsFromMatches(allMatches, accountPuuid, cleanName, cleanT
 
     if (!me || !meta) continue;
 
+    const modeKey = mapModeToKey(meta.mode);
     const myTeamKey = (me.team || 'Red').toLowerCase();
     const teamData = match?.teams?.[myTeamKey];
-    const won = Boolean(teamData?.has_won);
-    const roundsWon = teamData?.rounds_won ?? 0;
-    const roundsLost = teamData?.rounds_lost ?? 0;
-    const roundsPlayed = Math.max(meta.rounds_played || roundsWon + roundsLost || 1, 1);
+    const isDm = modeKey === 'deathmatch';
+    const rawRoundsWon = teamData?.rounds_won ?? 0;
+    const rawRoundsLost = teamData?.rounds_lost ?? 0;
+    const roundsPlayed = Math.max(meta.rounds_played || rawRoundsWon + rawRoundsLost || 1, 1);
 
     const st = me.stats || {};
     const k = st.kills || 0;
     const d = st.deaths || 0;
     const a = st.assists || 0;
+    const dmLeaderKills = isDm ? Math.max(...allPlayers.map((p) => p.stats?.kills || 0), 40) : 0;
+    const won = isDm ? Boolean(teamData?.has_won) || k >= dmLeaderKills : Boolean(teamData?.has_won);
+    const roundsWon = isDm && rawRoundsWon === 0 && rawRoundsLost === 0 ? k : rawRoundsWon;
+    const roundsLost = isDm && rawRoundsWon === 0 && rawRoundsLost === 0 ? dmLeaderKills : rawRoundsLost;
     const head = st.headshots || 0;
     const body = st.bodyshots || 0;
     const leg = st.legshots || 0;
@@ -425,7 +600,6 @@ function computeRealStatsFromMatches(allMatches, accountPuuid, cleanName, cleanT
     const agentName = me.character || 'Jett';
     const agentIcon = me.assets?.agent?.small || 'https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/displayicon.png';
     const mapName = meta.map || 'Ascent';
-    const modeKey = mapModeToKey(meta.mode);
     const startTime = meta.game_start_patched || 'Son Maç';
     const shortDate = formatShortDate(startTime);
 
@@ -482,12 +656,14 @@ function computeRealStatsFromMatches(allMatches, accountPuuid, cleanName, cleanT
       };
     };
 
-    const redRaw = match?.players?.red?.length
+    const redRawBase = match?.players?.red?.length
       ? match.players.red
       : allPlayers.filter((p) => (p.team || '').toLowerCase() === 'red');
-    const blueRaw = match?.players?.blue?.length
+    const blueRawBase = match?.players?.blue?.length
       ? match.players.blue
       : allPlayers.filter((p) => (p.team || '').toLowerCase() === 'blue');
+    const redRaw = redRawBase.length > 0 || blueRawBase.length > 0 ? redRawBase : sortedByScore;
+    const blueRaw = redRawBase.length > 0 || blueRawBase.length > 0 ? blueRawBase : [];
 
     const redTeam = redRaw.map(buildLobbyPlayer).sort((a, b) => b.acs - a.acs);
     const blueTeam = blueRaw.map(buildLobbyPlayer).sort((a, b) => b.acs - a.acs);
@@ -539,6 +715,7 @@ function computeRealStatsFromMatches(allMatches, accountPuuid, cleanName, cleanT
       hs: matchHs,
       acs,
       dateLabel: shortDate,
+      timestamp: meta.game_start ? meta.game_start * 1000 : Date.now() - parsedAll.length * 60000,
       rawLobby: {
         mode: meta.mode || 'Competitive',
         map: mapName,
@@ -880,7 +1057,10 @@ function computeRealStatsFromMatches(allMatches, accountPuuid, cleanName, cleanT
         pct: a.winRate
       }))
     },
-    groupedMatches: groupParsedMatchesByDate(compOnly.length > 0 ? compOnly : parsedAll),
+    parsedAll,
+    parsedComp: compOnly,
+    allMatchesGrouped: groupParsedMatchesByDate(parsedAll),
+    groupedMatches: groupParsedMatchesByDate(compOnly),
     modeMatches,
     recentMatches: statsSource.map((m) => ({
       id: m.id,
@@ -907,19 +1087,24 @@ export async function getValorantPlayer(username, tag = 'TR1', apiKey = null, re
   const apiShard = region === 'tr' ? 'eu' : (region || 'eu').toLowerCase();
 
   try {
-    const [accountRes, mmrRes, matchesRes, historyRes, storedRes] = await Promise.allSettled([
+    const [accountRes, mmrRes, matchesRes, compMatchesRes, historyRes, storedRes, storedAllRes] = await Promise.allSettled([
       henrikFetch(`/valorant/v1/account/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}`, apiKey),
       henrikFetch(`/valorant/v2/mmr/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}`, apiKey),
       henrikFetch(`/valorant/v3/matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?size=10`, apiKey),
+      henrikFetch(`/valorant/v3/matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?mode=competitive&size=10`, apiKey),
       henrikFetch(`/valorant/v1/mmr-history/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}`, apiKey),
-      henrikFetch(`/valorant/v1/stored-matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?mode=competitive&size=100`, apiKey)
+      henrikFetch(`/valorant/v1/stored-matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?mode=competitive&size=100`, apiKey),
+      henrikFetch(`/valorant/v1/stored-matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?size=100`, apiKey)
     ]);
 
     const accountData = accountRes.status === 'fulfilled' ? accountRes.value?.data : null;
     const mmrData = mmrRes.status === 'fulfilled' ? mmrRes.value?.data : null;
-    let allMatches = matchesRes.status === 'fulfilled' ? matchesRes.value?.data : [];
+    const mixedMatches = matchesRes.status === 'fulfilled' && Array.isArray(matchesRes.value?.data) ? matchesRes.value.data : [];
+    const compMatches = compMatchesRes.status === 'fulfilled' && Array.isArray(compMatchesRes.value?.data) ? compMatchesRes.value.data : [];
+    let allMatches = dedupeRawV3Matches([compMatches, mixedMatches]);
     const rawHistory = historyRes.status === 'fulfilled' ? historyRes.value?.data : [];
     const storedMatches = storedRes.status === 'fulfilled' && Array.isArray(storedRes.value?.data) ? storedRes.value.data : [];
+    const storedAllMatches = storedAllRes.status === 'fulfilled' && Array.isArray(storedAllRes.value?.data) ? storedAllRes.value.data : [];
 
     const mmrHistory = Array.isArray(rawHistory)
       ? rawHistory.slice(0, 12).map((h) => ({
@@ -1084,6 +1269,38 @@ export async function getValorantPlayer(username, tag = 'TR1', apiKey = null, re
 
       const seasonWinRate = seasonGames > 0 ? parseFloat(((seasonWins / seasonGames) * 100).toFixed(1)) : 0;
 
+      // Enrich match lists with stored-matches so Competitive and non-Comp modes show full history instead of 1-2 matches
+      const storedCompParsed = convertStoredMatchesToParsed(storedMatches, 'competitive', tierInfo)
+        .filter((m) => m.modeKey === 'competitive');
+      const storedAllParsed = convertStoredMatchesToParsed(storedAllMatches, 'unrated', tierInfo);
+
+      const mergedCompMatches = mergeParsedMatches(realParsed?.parsedComp || [], storedCompParsed, 100);
+      const mergedAllMatches = mergeParsedMatches(realParsed?.parsedAll || [], [...storedAllParsed, ...storedCompParsed], 120);
+
+      const enrichedGroupedMatches = groupParsedMatchesByDate(mergedCompMatches);
+      const enrichedAllMatchesGrouped = groupParsedMatchesByDate(mergedAllMatches);
+      const enrichedModeMatches = {
+        unrated: groupParsedMatchesByDate(mergedAllMatches.filter((m) => m.modeKey === 'unrated')),
+        swiftplay: groupParsedMatchesByDate(mergedAllMatches.filter((m) => m.modeKey === 'swiftplay')),
+        spikerush: groupParsedMatchesByDate(mergedAllMatches.filter((m) => m.modeKey === 'spikerush')),
+        deathmatch: groupParsedMatchesByDate(mergedAllMatches.filter((m) => m.modeKey === 'deathmatch')),
+        premier: groupParsedMatchesByDate(mergedAllMatches.filter((m) => m.modeKey === 'premier'))
+      };
+
+      const basePayload = realParsed || {
+        stats: { kd: 0, winRate: seasonWinRate, headshotPct: 0, adr: 0, acs: 0, ddDelta: 0, kadRatio: 0, topPercent: 'Canlı Riot Verisi', matchesPlayed: seasonGames, wins: seasonWins, losses: seasonLosses, kast: 0 },
+        topAgents: [],
+        topMaps: [],
+        topWeapons: [],
+        bozkurtCoaching: null,
+        roles: [],
+        bestMatches: [],
+        premierTeam: null,
+        groupedMatches: [],
+        modeMatches: {},
+        recentMatches: []
+      };
+
       return {
         name: accountData?.name || cleanName,
         tag: accountData?.tag || cleanTag,
@@ -1109,19 +1326,10 @@ export async function getValorantPlayer(username, tag = 'TR1', apiKey = null, re
           act: peakSeason,
           icon: peakTierInfo.icon
         },
-        ...(realParsed || {
-          stats: { kd: 0, winRate: seasonWinRate, headshotPct: 0, adr: 0, acs: 0, ddDelta: 0, kadRatio: 0, topPercent: 'Canlı Riot Verisi', matchesPlayed: seasonGames, wins: seasonWins, losses: seasonLosses, kast: 0 },
-          topAgents: [],
-          topMaps: [],
-          topWeapons: [],
-          bozkurtCoaching: null,
-          roles: [],
-          bestMatches: [],
-          premierTeam: null,
-          groupedMatches: [],
-          modeMatches: {},
-          recentMatches: []
-        })
+        ...basePayload,
+        groupedMatches: enrichedGroupedMatches,
+        allMatchesGrouped: enrichedAllMatchesGrouped,
+        modeMatches: enrichedModeMatches
       };
     }
   } catch (err) {
@@ -1170,7 +1378,7 @@ export async function getValorantPlayer(username, tag = 'TR1', apiKey = null, re
   };
 }
 
-// Fetch mode-specific REAL live matches on demand (Derecesiz / Tam Gaz / Ölüm Kalım / Spike'a Hücum / Premier)
+// Fetch mode-specific REAL live matches on demand (Dereceli / Derecesiz / Tam Gaz / Ölüm Kalım / Spike'a Hücum / Premier / Tüm Modlar)
 export async function getValorantMatchesByMode(username, tag, modeKey, apiKey = null, region = 'tr') {
   const cleanName = (username || '').trim();
   const cleanTag = (tag || 'TR1').trim();
@@ -1179,6 +1387,7 @@ export async function getValorantMatchesByMode(username, tag, modeKey, apiKey = 
   if (!cleanName) return [];
 
   const modeParamMap = {
+    all: '',
     competitive: 'competitive',
     unrated: 'unrated',
     swiftplay: 'swiftplay',
@@ -1186,45 +1395,72 @@ export async function getValorantMatchesByMode(username, tag, modeKey, apiKey = 
     deathmatch: 'deathmatch',
     premier: 'premier'
   };
-  const apiMode = modeParamMap[modeKey] || 'unrated';
+  const apiMode = modeKey in modeParamMap ? modeParamMap[modeKey] : 'unrated';
+  const modeQuery = apiMode ? `&mode=${apiMode}` : '';
 
   try {
-    let json = await henrikFetch(
-      `/valorant/v3/matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?mode=${apiMode}&size=10`,
-      apiKey
-    );
-    let rawMatches = json?.data || [];
-
-    if (!Array.isArray(rawMatches) || rawMatches.length === 0) {
-      json = await henrikFetch(
-        `/valorant/v3/matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?mode=${apiMode}&size=5`,
+    const [v3Res, storedRes] = await Promise.allSettled([
+      henrikFetch(
+        `/valorant/v3/matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?size=10${modeQuery}`,
         apiKey
-      );
-      rawMatches = json?.data || [];
+      ),
+      henrikFetch(
+        `/valorant/v1/stored-matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?size=100${modeQuery}`,
+        apiKey
+      )
+    ]);
+
+    let rawMatches = v3Res.status === 'fulfilled' && Array.isArray(v3Res.value?.data) ? v3Res.value.data : [];
+    const storedRaw = storedRes.status === 'fulfilled' && Array.isArray(storedRes.value?.data) ? storedRes.value.data : [];
+
+    if (rawMatches.length === 0) {
+      try {
+        const retryJson = await henrikFetch(
+          `/valorant/v3/matches/${apiShard}/${encodeURIComponent(cleanName)}/${encodeURIComponent(cleanTag)}?size=5${modeQuery}`,
+          apiKey
+        );
+        rawMatches = Array.isArray(retryJson?.data) ? retryJson.data : [];
+      } catch (_) {}
     }
 
-    if (!Array.isArray(rawMatches) || rawMatches.length === 0) return [];
-
     const tierInfo = VALORANT_TIER_MAP[0];
+    const parsedV3 = rawMatches.length > 0
+      ? computeRealStatsFromMatches(rawMatches, null, cleanName, cleanTag, tierInfo, 0, 0, null)
+      : null;
+
+    const v3List = (parsedV3?.parsedAll || []).filter((m) => modeKey === 'all' || m.modeKey === modeKey);
+    const storedList = convertStoredMatchesToParsed(storedRaw, modeKey === 'all' ? 'unrated' : modeKey, tierInfo)
+      .filter((m) => modeKey === 'all' || m.modeKey === modeKey);
+
+    const merged = mergeParsedMatches(v3List, storedList, 100);
+    return groupParsedMatchesByDate(merged);
+  } catch (err) {
+    console.warn(`Canlı ${modeKey} maçları çekilemedi:`, err);
+    return [];
+  }
+}
+
+// Lazy-load full 10-player lobby details when clicking a stored-matches summary row
+export async function getValorantMatchDetail(matchId, username, tag, apiKey = null) {
+  if (!matchId || String(matchId).startsWith('stored-')) return null;
+  try {
+    const json = await henrikFetch(`/valorant/v2/match/${encodeURIComponent(matchId)}`, apiKey);
+    const matchObj = json?.data;
+    if (!matchObj) return null;
     const parsed = computeRealStatsFromMatches(
-      rawMatches,
+      [matchObj],
       null,
-      cleanName,
-      cleanTag,
-      tierInfo,
+      (username || '').trim(),
+      (tag || 'TR1').trim(),
+      VALORANT_TIER_MAP[0],
       0,
       0,
       null
     );
-
-    if (!parsed) return [];
-    if (modeKey === 'competitive') return parsed.groupedMatches || [];
-    return parsed.modeMatches?.[modeKey]?.length > 0
-      ? parsed.modeMatches[modeKey]
-      : parsed.groupedMatches || [];
+    return parsed?.parsedAll?.[0] || null;
   } catch (err) {
-    console.warn(`Canlı ${modeKey} maçları çekilemedi:`, err);
-    return [];
+    console.warn('Maç detayı alınamadı:', err);
+    return null;
   }
 }
 

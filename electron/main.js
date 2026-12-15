@@ -12,7 +12,43 @@ let mainWindow = null;
 let overlayWindow = null;
 let lastOverlayPayload = { name: 'WINGMAN.GG', tag: 'TR1', rank: 'Alt+B Canlı Overlay', rr: 0, wins: 0, losses: 0, kd: '—' };
 
-function createWindow() {
+const LIVE_APP_CANDIDATES = [
+  process.env.WINGMAN_APP_URL,
+  'https://wingman-gg.vercel.app',
+  'https://bozkurt-gg.vercel.app'
+]
+  .filter(Boolean)
+  .map((u) => String(u).trim().replace(/\/+$/, ''));
+
+const TRUSTED_APP_HOSTS = new Set([
+  'wingman-gg.vercel.app',
+  'bozkurt-gg.vercel.app',
+  '127.0.0.1',
+  'localhost'
+]);
+
+let resolvedLiveOrigin = LIVE_APP_CANDIDATES[0] || 'https://wingman-gg.vercel.app';
+
+async function resolveLiveAppOrigin() {
+  for (const base of LIVE_APP_CANDIDATES) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      const res = await fetch(`${base}/api/version`, {
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'WINGMAN-GG-Desktop', 'Cache-Control': 'no-cache' }
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        resolvedLiveOrigin = base;
+        return base;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+async function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -37,7 +73,36 @@ function createWindow() {
   if (isDev) {
     mainWindow.loadURL('http://127.0.0.1:5173');
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+    let fellBackLocal = false;
+    mainWindow.webContents.on('did-fail-load', (_event, _errCode, _errDesc, _validatedUrl, isMainFrame) => {
+      if (isMainFrame && !fellBackLocal) {
+        fellBackLocal = true;
+        mainWindow?.loadFile(path.join(__dirname, '../dist/index.html'));
+      }
+    });
+
+    mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+      try {
+        const parsed = new URL(targetUrl);
+        if (parsed.protocol === 'file:') return;
+        if (TRUSTED_APP_HOSTS.has(parsed.hostname) || parsed.hostname.endsWith('.vercel.app')) return;
+      } catch (_) {}
+      event.preventDefault();
+      shell.openExternal(targetUrl);
+    });
+
+    // Clear stale HTML/asset cache so every GitHub/Vercel push syncs immediately to desktop!
+    try {
+      await mainWindow.webContents.session.clearCache();
+    } catch (_) {}
+
+    const liveOrigin = await resolveLiveAppOrigin();
+    if (liveOrigin) {
+      mainWindow.loadURL(`${liveOrigin}/?desktop=1`);
+    } else {
+      fellBackLocal = true;
+      mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+    }
 
     mainWindow.webContents.on('devtools-opened', () => {
       mainWindow.webContents.closeDevTools();
@@ -253,8 +318,24 @@ async function scanLocalRiotClient() {
       } catch (_) {}
     }
 
+const VALORANT_MAP_CODENAMES = {
+  ascent: 'Ascent',
+  duality: 'Bind',
+  triad: 'Haven',
+  bonsai: 'Split',
+  port: 'Icebox',
+  foxtrot: 'Breeze',
+  canyon: 'Fracture',
+  pitt: 'Pearl',
+  jam: 'Lotus',
+  juliett: 'Sunset',
+  infinity: 'Abyss',
+  rook: 'Corrode'
+};
+
     const loopState = priv.sessionLoopState || 'MENUS'; // MENUS | PREGAME | INGAME
-    const matchMap = (priv.matchMap || '').split('/').pop() || '';
+    const rawMapSlug = (priv.matchMap || '').split('/').pop() || '';
+    const matchMap = VALORANT_MAP_CODENAMES[rawMapSlug.toLowerCase()] || rawMapSlug;
     const queueId = priv.queueId || '';
     const allyScore = priv.partyOwnerMatchScoreAllyTeam ?? 0;
     const enemyScore = priv.partyOwnerMatchScoreEnemyTeam ?? 0;
@@ -286,8 +367,8 @@ async function scanLocalRiotClient() {
   }
 }
 
-app.whenReady().then(() => {
-  createWindow();
+app.whenReady().then(async () => {
+  await createWindow();
 
   // Global In-Game Shortcut: Alt+B toggles the transparent always-on-top overlay without Alt-Tabbing!
   try {
@@ -363,10 +444,11 @@ ipcMain.handle('check-for-updates', async (_event, repoSlug) => {
     return 0;
   };
 
-  // Primary: Check live WINGMAN.GG Vercel update feed
+  // Primary: Check live WINGMAN.GG Vercel update feed across configured origins
+  const origin = (await resolveLiveAppOrigin()) || resolvedLiveOrigin;
   try {
-    const res = await fetch('https://bozkurt-gg.vercel.app/api/version', {
-      headers: { 'User-Agent': 'WINGMAN-GG-Updater' }
+    const res = await fetch(`${origin}/api/version`, {
+      headers: { 'User-Agent': 'WINGMAN-GG-Updater', 'Cache-Control': 'no-cache' }
     });
     if (res.ok) {
       const data = await res.json();
@@ -379,19 +461,19 @@ ipcMain.handle('check-for-updates', async (_event, repoSlug) => {
         latestVersion: latest,
         downloadUrl: data?.downloadUrl || '',
         releaseNotes: data?.releaseNotes || '',
-        message: hasUpdate ? `Yeni sürüm bulundu: v${latest}` : `Uygulamanız güncel (v${currentVersion})!`
+        message: hasUpdate ? `Yeni masaüstü sürümü hazır: v${latest}` : `Uygulamanız güncel (v${currentVersion})!`
       };
     }
   } catch (_) {}
 
   // Secondary: Optional GitHub Releases fallback
-  const repo = (repoSlug || process.env.BOZKURT_UPDATE_REPO || '').trim();
+  const repo = (repoSlug || process.env.WINGMAN_UPDATE_REPO || 'sadecefearless/Wingman.GG').trim();
   if (!repo) {
     return { checked: true, hasUpdate: false, currentVersion, message: `Güncelsiniz (v${currentVersion})` };
   }
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-      headers: { 'User-Agent': 'BOZKURT-GG-Updater' }
+      headers: { 'User-Agent': 'WINGMAN-GG-Updater' }
     });
     if (!res.ok) return { checked: true, hasUpdate: false, currentVersion };
     const data = await res.json();
@@ -408,6 +490,49 @@ ipcMain.handle('check-for-updates', async (_event, repoSlug) => {
     };
   } catch {
     return { checked: false, hasUpdate: false, currentVersion };
+  }
+});
+
+function downloadFileWithRedirects(url, destPath, maxRedirects = 5) {
+  return new Promise((resolve, reject) => {
+    const getFn = (targetUrl, remaining) => {
+      https
+        .get(targetUrl, { headers: { 'User-Agent': 'WINGMAN-GG-Updater' } }, (res) => {
+          if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && remaining > 0) {
+            res.resume();
+            getFn(new URL(res.headers.location, targetUrl).toString(), remaining - 1);
+            return;
+          }
+          if (res.statusCode !== 200) {
+            res.resume();
+            reject(new Error(`HTTP ${res.statusCode}`));
+            return;
+          }
+          const out = fs.createWriteStream(destPath);
+          res.pipe(out);
+          out.on('finish', () => out.close(() => resolve(destPath)));
+          out.on('error', (err) => reject(err));
+        })
+        .on('error', (err) => reject(err));
+    };
+    getFn(url, maxRedirects);
+  });
+}
+
+ipcMain.handle('download-and-install-update', async (_event, downloadUrl) => {
+  if (!downloadUrl || typeof downloadUrl !== 'string') {
+    return { ok: false, error: 'Geçerli indirme linki bulunamadı.' };
+  }
+  try {
+    const dest = path.join(app.getPath('temp'), 'WINGMAN.GG-Setup-Update.exe');
+    await downloadFileWithRedirects(downloadUrl, dest);
+    const openErr = await shell.openPath(dest);
+    if (openErr) {
+      return { ok: false, error: openErr };
+    }
+    return { ok: true, path: dest };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Güncelleme indirilemedi.' };
   }
 });
 

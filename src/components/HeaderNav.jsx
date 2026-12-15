@@ -134,10 +134,10 @@ export default function HeaderNav({
   const games = [
     { id: 'valorant', name: 'Valorant', icon: Crosshair, color: 'text-red-500' },
     { id: 'lol', name: 'League of Legends', icon: Swords, color: 'text-yellow-400' },
-    { id: 'cs2', name: 'CS2', icon: Bomb, color: 'text-amber-500', beta: true },
-    { id: 'fortnite', name: 'Fortnite', icon: Gamepad2, color: 'text-purple-400', beta: true },
-    { id: 'apex', name: 'Apex Legends', icon: Flame, color: 'text-rose-400', beta: true },
-    { id: 'rocketleague', name: 'Rocket League', icon: Gauge, color: 'text-cyan-400', beta: true }
+    { id: 'cs2', name: 'CS2', icon: Bomb, color: 'text-amber-500', beta: true, disabled: true },
+    { id: 'fortnite', name: 'Fortnite', icon: Gamepad2, color: 'text-purple-400', beta: true, disabled: true },
+    { id: 'apex', name: 'Apex Legends', icon: Flame, color: 'text-rose-400', beta: true, disabled: true },
+    { id: 'rocketleague', name: 'Rocket League', icon: Gauge, color: 'text-cyan-400', beta: true, disabled: true }
   ];
 
   return (
@@ -172,20 +172,25 @@ export default function HeaderNav({
                 <button
                   key={g.id}
                   type="button"
+                  disabled={Boolean(g.disabled)}
+                  title={g.disabled ? `${g.name} — Beta (Yakında)` : g.name}
                   onClick={() => {
+                    if (g.disabled) return;
                     setActiveGame(g.id);
                     setActiveView('game');
                   }}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
-                    isSelected
-                      ? 'bg-white/10 text-white font-bold border-b-2 border-red-500'
-                      : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition whitespace-nowrap ${
+                    g.disabled
+                      ? 'text-slate-500 opacity-55 cursor-not-allowed'
+                      : isSelected
+                      ? 'bg-white/10 text-white font-bold border-b-2 border-red-500 cursor-pointer'
+                      : 'text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer'
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 ${g.color}`} />
                   <span className="hidden sm:inline">{g.name}</span>
                   {g.beta && (
-                    <span className="hidden xl:inline text-[8px] px-1 py-0.2 rounded bg-white/10 text-slate-400 font-black uppercase">
+                    <span className="hidden xl:inline text-[8px] px-1 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25 font-black uppercase">
                       BETA
                     </span>
                   )}

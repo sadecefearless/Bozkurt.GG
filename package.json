@@ -19,7 +19,8 @@
     "dist:portable": "vite build && electron-builder --win portable",
     "mobile:sync": "vite build && npx cap sync",
     "mobile:android": "vite build && npx cap sync android && npx cap open android",
-    "mobile:ios": "vite build && npx cap sync ios && npx cap open ios"
+    "mobile:ios": "vite build && npx cap sync ios && npx cap open ios",
+    "keys:generate": "node scripts/generate-vip-keys.mjs"
   },
   "build": {
     "appId": "com.wingmangg.tracker",

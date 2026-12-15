@@ -14,5 +14,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   lolLcuApplyRunes: (payload) => ipcRenderer.invoke('lol-lcu-apply-runes', payload),
   lolLcuSendChat: (message) => ipcRenderer.invoke('lol-lcu-send-chat', message),
   lolLcuGetProfile: () => ipcRenderer.invoke('lol-lcu-profile'),
-  checkForUpdates: (repoSlug) => ipcRenderer.invoke('check-for-updates', repoSlug)
+  checkForUpdates: (repoSlug) => ipcRenderer.invoke('check-for-updates', repoSlug),
+  installUpdate: (downloadUrl) => ipcRenderer.invoke('download-and-install-update', downloadUrl)
 });

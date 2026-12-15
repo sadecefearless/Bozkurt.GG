@@ -32,7 +32,14 @@ export default function SettingsModal({
       if (window.electronAPI?.checkForUpdates) {
         const res = await window.electronAPI.checkForUpdates();
         if (res?.hasUpdate && res?.downloadUrl) {
-          setUpdateMsg(`Yeni sürüm mevcut (v${res.latestVersion})! İndirme başlatılıyor...`);
+          setUpdateMsg(`Yeni sürüm mevcut (v${res.latestVersion})! Kurulum indiriliyor...`);
+          if (window.electronAPI?.installUpdate) {
+            const inst = await window.electronAPI.installUpdate(res.downloadUrl);
+            if (inst?.ok) {
+              setUpdateMsg(`v${res.latestVersion} kurulumu açıldı! Tamamlamak için pencerede "Kur"a basın.`);
+              return;
+            }
+          }
           window.open(res.downloadUrl, '_blank', 'noopener,noreferrer');
           return;
         }

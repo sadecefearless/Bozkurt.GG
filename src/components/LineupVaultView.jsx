@@ -14,13 +14,18 @@ import {
   Eye
 } from 'lucide-react';
 
-export default function LineupVaultView({ isPro, onOpenUpgrade }) {
-  const [selectedMap, setSelectedMap] = useState('Abyss');
+export default function LineupVaultView({ isPro, onOpenUpgrade, initialMap = '' }) {
+  const maps = ['Abyss', 'Ascent', 'Bind', 'Haven', 'Lotus', 'Sunset'];
+  const agents = ['Sova', 'Viper', 'Killjoy', 'Cypher', 'Fade'];
+  const [selectedMap, setSelectedMap] = useState(() => (initialMap && maps.includes(initialMap) ? initialMap : 'Abyss'));
   const [selectedAgent, setSelectedAgent] = useState('Sova');
   const [copiedId, setCopiedId] = useState(null);
 
-  const maps = ['Abyss', 'Ascent', 'Bind', 'Haven', 'Lotus', 'Sunset'];
-  const agents = ['Sova', 'Viper', 'Killjoy', 'Cypher', 'Fade'];
+  React.useEffect(() => {
+    if (initialMap && maps.includes(initialMap)) {
+      setSelectedMap(initialMap);
+    }
+  }, [initialMap]);
 
   const lineups = [
     // 1. ABYSS HARİTASI (YENİ VE ÖZEL)

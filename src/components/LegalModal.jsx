@@ -4,6 +4,10 @@ import { X, Shield, FileText, Scale } from 'lucide-react';
 export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) {
   const [tab, setTab] = useState(initialTab);
 
+  React.useEffect(() => {
+    if (isOpen) setTab(initialTab || 'privacy');
+  }, [initialTab, isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -92,9 +96,10 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
             <>
               <h3 className="text-sm font-black text-white">1. Hizmet Kapsamı</h3>
               <p>
-                WINGMAN.GG, oyunculara maç istatistikleri, harita planlama, crosshair araçları, otomatik rün önerileri ve
-                yapay zeka destekli koçluk sağlayan bağımsız bir yardımcı uygulamadır. Oyun dosyalarına müdahale etmez ve
-                hile (cheat/exploit) içermez.
+                WINGMAN.GG, oyunculara maç istatistikleri, harita planlama, crosshair araçları, kullanıcı onaylı rün
+                aktarımı ve yapay zeka destekli koçluk sağlayan bağımsız bir yardımcı uygulamadır. Otomatik maç kabulü,
+                otomatik yetenek kullanımı, oyun dosyalarına müdahale veya hile (cheat/exploit) kesinlikle içermez ve
+                Riot Games Geliştirici Politikalarına (%100 adil oyun) tam uyumludur.
               </p>
               <h3 className="text-sm font-black text-white">2. VIP Lisans &amp; Kişisel Kullanım</h3>
               <p>

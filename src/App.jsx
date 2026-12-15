@@ -75,6 +75,7 @@ export default function App() {
   const [valQuery, setValQuery] = useState('');
   const [valPlayer, setValPlayer] = useState(null);
   const [liveLobby, setLiveLobby] = useState(null);
+  const [valClientLive, setValClientLive] = useState(null);
   const [isValLoading, setIsValLoading] = useState(false);
 
   // Search state for LoL
@@ -213,7 +214,107 @@ export default function App() {
     };
   }, [lolAutoRunes, lolAutoSpells, lolAutoSwitch]);
 
+  // Global Valorant Riot Client Live Companion Polling (Agent Select & In-Game Map Auto-Detection)
+  const prevValStateRef = React.useRef('OFFLINE');
+  const valProfileSyncedRef = React.useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.electronAPI?.scanRiotLive) return;
+    let active = true;
+
+    const scanVal = async () => {
+      try {
+        const res = await window.electronAPI.scanRiotLive();
+        if (!active || !res) return;
+        setValClientLive(res);
+
+        const prevState = prevValStateRef.current;
+        const nextState = res.state || 'OFFLINE';
+        prevValStateRef.current = nextState;
+
+        if (!res.running) {
+          valProfileSyncedRef.current = false;
+          return;
+        }
+
+        // Auto-load user's own Valorant profile when client opens (if none loaded yet)
+        if (!valProfileSyncedRef.current && res.playerName && res.playerTag) {
+          valProfileSyncedRef.current = true;
+          setValQuery((prev) => prev || `${res.playerName}#${res.playerTag}`);
+        }
+
+        if ((nextState === 'PREGAME' || nextState === 'INGAME') && prevState !== nextState) {
+          const mapLabel = res.map || 'Valorant';
+          const stateText = nextState === 'PREGAME' ? 'Ajan Seçimi Başladı' : 'Canlı Maç Başladı';
+          window.electronAPI.notifyDesktop?.({
+            title: `🎯 ${stateText} • ${mapLabel}`,
+            body: `${res.queue ? `${res.queue} • ` : ''}${mapLabel} haritası için ajan önerileri ve lineup'lar hazır.`
+          });
+          window.electronAPI.updateOverlay?.({
+            name: res.playerName || 'WINGMAN.GG',
+            tag: res.playerTag || 'TR1',
+            rank: `${mapLabel} • ${nextState === 'PREGAME' ? 'Ajan Seçimi' : 'Maçta'}`,
+            rr: 0,
+            wins: 0,
+            losses: 0,
+            kd: res.score || 'Canlı'
+          });
+        } else if (nextState === 'INGAME' && res.score) {
+          window.electronAPI.updateOverlay?.({
+            name: res.playerName || 'WINGMAN.GG',
+            tag: res.playerTag || 'TR1',
+            rank: `${res.map || 'Canlı Maç'} • ${res.queue || 'Valorant'}`,
+            kd: res.score
+          });
+        }
+      } catch (_) {}
+    };
+
+    scanVal();
+    const id = setInterval(scanVal, 5000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, []);
+
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [desktopUpdate, setDesktopUpdate] = useState(null);
+  const [isInstallingUpdate, setIsInstallingUpdate] = useState(false);
+
+  // Auto-check native desktop installer updates silently on Electron startup
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.electronAPI?.checkForUpdates) return;
+    let active = true;
+    window.electronAPI
+      .checkForUpdates()
+      .then((res) => {
+        if (active && res?.hasUpdate && res?.downloadUrl) {
+          setDesktopUpdate(res);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleInstallDesktopUpdate = async () => {
+    if (!desktopUpdate?.downloadUrl || isInstallingUpdate) return;
+    setIsInstallingUpdate(true);
+    try {
+      if (window.electronAPI?.installUpdate) {
+        const res = await window.electronAPI.installUpdate(desktopUpdate.downloadUrl);
+        if (res?.ok) {
+          setDesktopUpdate(null);
+          return;
+        }
+      }
+      window.open(desktopUpdate.downloadUrl, '_blank', 'noopener,noreferrer');
+    } finally {
+      setIsInstallingUpdate(false);
+    }
+  };
 
   // Hotkey: Ctrl + K opens Quick Search Palette (Admin panel completely removed from public app)
   useEffect(() => {
@@ -282,13 +383,25 @@ export default function App() {
     return () => clearInterval(timer);
   }, [license?.isTrial, license?.trialExpiresAt]);
 
-  const loadValorantPlayer = async (query, region = 'tr') => {
-    setIsValLoading(true);
+  const profileCacheRef = React.useRef({ val: {}, lol: {} });
+
+  const loadValorantPlayer = async (query, region = 'tr', forceRefresh = false) => {
     const parts = query.split('#');
     const name = (parts[0] || 'Player').trim();
     const tag = (parts[1] || 'TR1').trim();
+    const cacheKey = `${name.toLowerCase()}#${tag.toLowerCase()}:${region}`;
+    const cached = profileCacheRef.current.val[cacheKey];
+    if (!forceRefresh && cached && Date.now() - cached.ts < 120000) {
+      setValPlayer(cached.data);
+      return;
+    }
+
+    setIsValLoading(true);
     const apiKey = localStorage.getItem('henrik_api_key');
     const data = await getValorantPlayer(name, tag, apiKey, region);
+    if (data?.isRealLive) {
+      profileCacheRef.current.val[cacheKey] = { ts: Date.now(), data };
+    }
     setValPlayer(data);
     setIsValLoading(false);
 
@@ -313,15 +426,25 @@ export default function App() {
     }
   };
 
-  const loadLolPlayer = async (query, region = 'tr1') => {
+  const loadLolPlayer = async (query, region = 'tr1', forceRefresh = false) => {
     const raw = String(query || '').trim();
     if (!raw) return;
-    setIsLolLoading(true);
     const parts = raw.split('#');
     const name = parts[0].trim();
     const tag = (parts[1] || 'TR1').trim();
+    const cacheKey = `${name.toLowerCase()}#${tag.toLowerCase()}:${region}`;
+    const cached = profileCacheRef.current.lol[cacheKey];
+    if (!forceRefresh && cached && Date.now() - cached.ts < 120000) {
+      setLolPlayer(cached.data);
+      return;
+    }
+
+    setIsLolLoading(true);
     const apiKey = localStorage.getItem('riot_api_key');
     const data = await getLolPlayer(name, tag, apiKey, region);
+    if (data?.isRealLive) {
+      profileCacheRef.current.lol[cacheKey] = { ts: Date.now(), data };
+    }
     setLolPlayer(data);
     setIsLolLoading(false);
 
@@ -347,6 +470,7 @@ export default function App() {
   };
 
   const handleGameSwitch = (game) => {
+    if (game !== 'valorant' && game !== 'lol') return;
     setActiveGame(game);
     setActiveView('game');
     setActiveTab('overview');
@@ -359,6 +483,7 @@ export default function App() {
           <ValorantTracker
             playerData={valPlayer}
             liveLobby={liveLobby}
+            valClientLive={valClientLive}
             activeTab={activeTab}
             onSearch={loadValorantPlayer}
             searchQuery={valQuery}
@@ -407,6 +532,7 @@ export default function App() {
           <ValorantTracker
             playerData={valPlayer}
             liveLobby={liveLobby}
+            valClientLive={valClientLive}
             activeTab={activeTab}
             onSearch={loadValorantPlayer}
             searchQuery={valQuery}
@@ -473,6 +599,30 @@ export default function App() {
             className="px-2.5 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-[10px] transition"
           >
             VIP Kodu Gir
+          </button>
+        </div>
+      )}
+
+      {/* Automatic Desktop Update Banner (when a newer .exe engine version is published) */}
+      {desktopUpdate?.hasUpdate && (
+        <div className="bg-emerald-500/15 border-b border-emerald-500/30 px-4 py-1.5 flex items-center justify-center gap-3 text-xs text-emerald-200">
+          <span>
+            🚀 <strong>WINGMAN.GG v{desktopUpdate.latestVersion}</strong> masaüstü motor güncellemesi hazır!
+          </span>
+          <button
+            type="button"
+            disabled={isInstallingUpdate}
+            onClick={handleInstallDesktopUpdate}
+            className="px-2.5 py-0.5 rounded-md bg-emerald-400 hover:bg-emerald-300 text-black font-extrabold text-[10px] transition disabled:opacity-50"
+          >
+            {isInstallingUpdate ? 'İndiriliyor...' : 'Güncelle ve Kur'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDesktopUpdate(null)}
+            className="text-[10px] text-emerald-300/70 hover:text-white"
+          >
+            Sonra
           </button>
         </div>
       )}
@@ -560,7 +710,7 @@ export default function App() {
               {/* Legal Footer & Official Riot Games Disclaimer */}
               <footer className="mt-10 pt-5 pb-4 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
                 <p className="text-center sm:text-left leading-relaxed">
-                  WINGMAN.GG, Riot Games tarafından desteklenmemektedir ve Riot Games&apos;in görüşlerini yansıtmaz.
+                  WINGMAN.GG isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties.
                 </p>
                 <div className="flex items-center gap-3 flex-shrink-0">
                   <button
@@ -630,22 +780,26 @@ export default function App() {
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs font-black">
               {[
-                { id: 'valorant', label: '🎯 Valorant (Canlı)' },
-                { id: 'lol', label: '⚔️ League of Legends' },
-                { id: 'apex', label: '🔥 Apex Legends' },
-                { id: 'cs2', label: '💣 CS2 (Beta)' },
-                { id: 'fortnite', label: '🎮 Fortnite (Beta)' },
-                { id: 'rocketleague', label: '🚗 Rocket League' }
+                { id: 'valorant', label: '🎯 Valorant (Canlı)', disabled: false },
+                { id: 'lol', label: '⚔️ League of Legends', disabled: false },
+                { id: 'apex', label: '🔥 Apex (Beta • Yakında)', disabled: true },
+                { id: 'cs2', label: '💣 CS2 (Beta • Yakında)', disabled: true },
+                { id: 'fortnite', label: '🎮 Fortnite (Beta • Yakında)', disabled: true },
+                { id: 'rocketleague', label: '🚗 Rocket League (Beta)', disabled: true }
               ].map((g) => (
                 <button
                   key={g.id}
                   type="button"
+                  disabled={g.disabled}
                   onClick={() => {
+                    if (g.disabled) return;
                     handleGameSwitch(g.id);
                     setIsMobileMenuOpen(false);
                   }}
                   className={`p-3 rounded-xl border text-left transition ${
-                    activeGame === g.id && activeView === 'game'
+                    g.disabled
+                      ? 'bg-black/25 border-white/5 text-slate-500 opacity-60 cursor-not-allowed'
+                      : activeGame === g.id && activeView === 'game'
                       ? 'bg-val-red/20 border-val-red text-white'
                       : 'bg-black/40 border-white/10 text-slate-300'
                   }`}

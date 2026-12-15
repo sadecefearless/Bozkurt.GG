@@ -1,0 +1,74 @@
+import crypto from 'crypto';
+
+export function resolveVipPlan(rawPlanInput = 'MONTHLY') {
+  const rawPlan = String(rawPlanInput || 'MONTHLY').toUpperCase();
+  if (rawPlan.includes('WEEK') || rawPlan.includes('HAFTALIK')) {
+    return { tierChar: 'W', tierLabel: 'Haftalık VIP (7 Gün)', days: 7 };
+  }
+  if (rawPlan.includes('ANNUAL') || rawPlan.includes('YILLIK') || rawPlan.includes('YEAR')) {
+    return { tierChar: 'Y', tierLabel: 'Yıllık Pro (365 Gün)', days: 365 };
+  }
+  if (rawPlan.includes('LIFETIME') || rawPlan.includes('SINIRSIZ') || rawPlan === 'VIP') {
+    return { tierChar: 'V', tierLabel: 'VIP Sınırsız (Ömür Boyu)', days: 3650 };
+  }
+  return { tierChar: 'M', tierLabel: 'Aylık VIP (30 Gün)', days: 30 };
+}
+
+export function generateBzkKey(tierChar = 'M') {
+  const secret = (process.env.LICENSE_SECRET || 'BOZKURT_GG_MASTER_HMAC_2026').trim();
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const randChars = (len) =>
+    Array.from(crypto.randomBytes(len), (b) => alphabet[b % alphabet.length]).join('');
+
+  const part1 = `${tierChar}${randChars(3)}`;
+  const part2 = randChars(4);
+  const sig4 = crypto
+    .createHmac('sha256', secret)
+    .update(`BZK-${part1}-${part2}`)
+    .digest('hex')
+    .slice(0, 4)
+    .toUpperCase();
+
+  return `BZK-${part1}-${part2}-${sig4}`;
+}
+
+export async function sendVipLicenseEmail({ customerEmail, key, tierLabel }) {
+  const cleanEmail = String(customerEmail || '').trim().toLowerCase();
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const mailFrom = (process.env.MAIL_FROM || 'WINGMAN.GG VIP <onboarding@resend.dev>').trim();
+
+  if (!resendKey || !cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return false;
+  }
+
+  try {
+    const mailRes = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: mailFrom,
+        to: [cleanEmail],
+        subject: `🦅 WINGMAN.GG ${tierLabel} Kodunuz Hazır!`,
+        html: `
+          <div style="font-family:Segoe UI,sans-serif;background:#07090e;color:#f8fafc;padding:32px;border-radius:16px;max-width:520px;margin:auto;">
+            <h2 style="color:#facc15;margin:0 0 12px;">🦅 WINGMAN.GG VIP Siparişiniz Onaylandı!</h2>
+            <p style="color:#cbd5e1;font-size:14px;">Satın aldığınız <strong>${tierLabel}</strong> lisans kodunuz aşağıdadır:</p>
+            <div style="background:#0e131e;border:1px solid #facc15;border-radius:12px;padding:18px;text-align:center;font-family:Consolas,monospace;font-size:24px;font-weight:900;color:#facc15;letter-spacing:2px;margin:20px 0;">
+              ${key}
+            </div>
+            <p style="color:#94a3b8;font-size:13px;line-height:1.6;">
+              WINGMAN.GG uygulamasında <strong>Premium / VIP</strong> sekmesine girip bu kodu etkinleştirebilirsiniz.
+              Aynı Wi-Fi ağı veya aynı Google hesabıyla hem bilgisayarınızda hem telefonunuzda kullanabilirsiniz.
+            </p>
+          </div>
+        `
+      })
+    });
+    return mailRes.ok;
+  } catch {
+    return false;
+  }
+}

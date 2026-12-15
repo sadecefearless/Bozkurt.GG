@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import AiCoachView from './AiCoachView';
+import { APP_CONFIG } from '../config';
 import {
   Search,
   Swords,
@@ -62,6 +63,32 @@ export default function LolTracker({
   const [manualApplyMsg, setManualApplyMsg] = useState('');
   const [chatSentMsg, setChatSentMsg] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [matchupAiTip, setMatchupAiTip] = useState('');
+  const [isMatchupAiLoading, setIsMatchupAiLoading] = useState(false);
+
+  const handleAnalyzeMatchup = async () => {
+    const cs = lcuStatus?.champSelect;
+    if (!cs?.championName || isMatchupAiLoading) return;
+    setIsMatchupAiLoading(true);
+    setMatchupAiTip('');
+    try {
+      const oppName = cs.enemyLaner?.championName || 'Bilinmeyen Rakip';
+      const prompt = `League of Legends ${cs.roleTr} koridorunda ${cs.championName} vs ${oppName} eşleşmesi için 3 kısa Türkçe taktik madde yaz: 1) Koridor takas planı, 2) İlk eşya ve çizme tercihi, 3) Dikkat edilmesi gereken tehlike. En fazla 60 kelime.`;
+      const apiKey = localStorage.getItem('gemini_api_key') || '';
+      const base = APP_CONFIG.BACKEND_URL || '';
+      const res = await fetch(`${base}/api/gemini`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, apiKey })
+      });
+      const json = res.ok ? await res.json() : null;
+      setMatchupAiTip(json?.text || cs.matchupTip || 'Minion dalgasını yönetip güç patlamalarında takasa gir.');
+    } catch {
+      setMatchupAiTip(cs.matchupTip || 'Koridor kontrolünü koruyup güç patlamasında oyna.');
+    } finally {
+      setIsMatchupAiLoading(false);
+    }
+  };
 
   const autoRunes = lcuOptions?.autoRunes ?? true;
   const setAutoRunes = lcuOptions?.setAutoRunes || (() => {});
@@ -460,29 +487,73 @@ export default function LolTracker({
             )}
 
             {lcuStatus.champSelect.championName && (
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-black/35 p-3 rounded-xl">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded bg-lol-gold text-black font-black text-xs">
-                      {lcuStatus.champSelect.pageName}
-                    </span>
-                    <span className="text-xs font-bold text-emerald-400">
-                      Yetenek Sırası: {lcuStatus.champSelect.skillOrder}
-                    </span>
+              <div className="bg-black/40 border border-lol-gold/25 p-3.5 rounded-xl space-y-3">
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    {lcuStatus.champSelect.championIcon && (
+                      <img src={lcuStatus.champSelect.championIcon} alt={lcuStatus.champSelect.championName} className="w-10 h-10 rounded-full border-2 border-lol-gold" />
+                    )}
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2.5 py-0.5 rounded bg-lol-gold text-black font-black text-xs">
+                          {lcuStatus.champSelect.pageName}
+                        </span>
+                        <span className="text-xs font-bold text-emerald-400">
+                          Yetenek: {lcuStatus.champSelect.skillOrder}
+                        </span>
+                      </div>
+                      {lcuStatus.champSelect.enemyLaner?.championName && (
+                        <div className="text-[11px] text-slate-300 mt-1 flex items-center gap-1.5">
+                          <span className="text-val-red font-black">VS {lcuStatus.champSelect.enemyLaner.championName}</span>
+                          {lcuStatus.champSelect.enemyLaner.roleTr && (
+                            <span className="text-slate-500">({lcuStatus.champSelect.enemyLaner.roleTr})</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-slate-300">
-                    Önerilen Eşyalar: <strong className="text-white">{(lcuStatus.champSelect.items || []).join(' → ')}</strong>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleAnalyzeMatchup}
+                      disabled={isMatchupAiLoading}
+                      className="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-black text-xs transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    >
+                      {isMatchupAiLoading ? 'Analiz...' : '🤖 Matchup Planı'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleManualApplyRunes}
+                      disabled={scanning}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-lol-gold to-yellow-600 hover:from-yellow-400 hover:to-yellow-500 text-black font-black text-xs transition cursor-pointer whitespace-nowrap"
+                    >
+                      Rün &amp; Build Aktar →
+                    </button>
                   </div>
-                  {manualApplyMsg && <div className="text-[11px] font-bold text-emerald-400">✓ {manualApplyMsg}</div>}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleManualApplyRunes}
-                  disabled={scanning}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-lol-gold to-yellow-600 hover:from-yellow-400 hover:to-yellow-500 text-black font-black text-xs transition cursor-pointer whitespace-nowrap"
-                >
-                  Rünleri Şimdi Aktar →
-                </button>
+
+                {/* Numbered Item Build Path */}
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-slate-400 font-bold mr-1">Build:</span>
+                  {(lcuStatus.champSelect.items || []).map((item, i) => (
+                    <span
+                      key={i}
+                      className="px-2 py-0.5 rounded-lg bg-white/[0.06] border border-white/10 text-white font-semibold"
+                    >
+                      {i + 1}. {item}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Matchup / Team Damage Tip & AI Output */}
+                {(matchupAiTip || lcuStatus.champSelect.matchupTip) && (
+                  <div className="text-[11px] text-slate-200 bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2 leading-relaxed whitespace-pre-line">
+                    <strong className="text-lol-gold">⚡ Taktik: </strong>
+                    {matchupAiTip || lcuStatus.champSelect.matchupTip}
+                  </div>
+                )}
+
+                {manualApplyMsg && <div className="text-[11px] font-bold text-emerald-400">✓ {manualApplyMsg}</div>}
               </div>
             )}
           </div>

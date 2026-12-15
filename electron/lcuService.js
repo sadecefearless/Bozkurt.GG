@@ -648,19 +648,38 @@ export async function pollLolClientStatus(options = {}) {
 
       const myTeamParsed = await Promise.all((cs.myTeam || []).map((p) => mapTeamMember(p, false)));
       const enemyTeamParsed = await Promise.all((cs.theirTeam || []).map((p) => mapTeamMember(p, true)));
+      const myTeamDamage = summarizeTeamDamage(myTeamParsed);
+      const enemyTeamDamage = summarizeTeamDamage(enemyTeamParsed);
+      const meMeta = myTeamParsed.find((m) => m.isMe) || null;
+      const enemyLaner =
+        enemyTeamParsed.find((e) => e.role && e.role === assignedPos && e.championName) ||
+        enemyTeamParsed.find((e) => e.championName) ||
+        null;
+
+      let matchupTip = 'Koridor kontrolü için ilk minyon dalgalarında seviye 2 avantajını kovala.';
+      if (enemyTeamDamage?.ap >= 55) {
+        matchupTip = 'Karşı takım yoğun AP hasarlı — erken Merkür\'ün Adımları veya Büyü Direnci öncelikli olmalı.';
+      } else if (enemyTeamDamage?.ad >= 60) {
+        matchupTip = 'Karşı takım yoğun AD hasarlı — Çelik Kaplamalı Çizme / Zırh odaklı savunma güçlü olur.';
+      } else if (enemyLaner?.dmg?.ap >= 60) {
+        matchupTip = `${enemyLaner.championName} yüksek AP baskısına sahip — kısa takaslardan sonra geri çekil.`;
+      }
 
       champSelect = {
         championId: champId,
         championName: champName,
+        championIcon: meMeta?.championIcon || null,
         role: assignedPos,
         roleTr,
         pageName: champName ? `WINGMAN: ${champName} ${roleTr}` : null,
         skillOrder: build.skillOrder,
         items: build.items,
+        enemyLaner,
+        matchupTip,
         myTeam: myTeamParsed,
         enemyTeam: enemyTeamParsed,
-        myTeamDamage: summarizeTeamDamage(myTeamParsed),
-        enemyTeamDamage: summarizeTeamDamage(enemyTeamParsed)
+        myTeamDamage,
+        enemyTeamDamage
       };
 
       const applyKey = `${champId}:${assignedPos}`;

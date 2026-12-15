@@ -192,10 +192,48 @@ export function EncountersView({ encounters, onSelectPlayer }) {
     </div>
   );
 
+  const bestDuo =
+    [...teammates]
+      .filter((t) => t.matches >= 2)
+      .sort((a, b) => b.winRate - a.winRate || b.matches - a.matches)[0] ||
+    teammates[0] ||
+    null;
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {renderList('Beraber Oynadıkların (Takım / Duo)', teammates, 'bg-emerald-500/15 text-emerald-400')}
-      {renderList('Karşına Gelen Rakipler', opponents, 'bg-val-red/15 text-val-red')}
+    <div className="space-y-5">
+      {bestDuo && (
+        <div
+          onClick={() => onSelectPlayer && onSelectPlayer(`${bestDuo.name}#${bestDuo.tag}`)}
+          className="rounded-2xl bg-gradient-to-r from-emerald-500/15 via-[#0d121c] to-cyan-500/10 border border-emerald-500/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:border-emerald-400 transition"
+        >
+          <div className="flex items-center gap-3">
+            <img
+              src={bestDuo.avatar || 'https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/displayicon.png'}
+              alt={bestDuo.name}
+              className="w-11 h-11 rounded-xl border border-emerald-400/50 object-cover"
+            />
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
+                🤝 EN YÜKSEK DUO SİNERJİSİ
+              </div>
+              <div className="text-sm font-black text-white">
+                {bestDuo.name} <span className="text-slate-400 font-mono">#{bestDuo.tag}</span>
+              </div>
+              <div className="text-[11px] text-slate-300">
+                Birlikte <strong>{bestDuo.matches} maç</strong> • {bestDuo.wins}W - {bestDuo.losses}L
+              </div>
+            </div>
+          </div>
+          <div className="text-left sm:text-right">
+            <div className="text-2xl font-black text-emerald-400 leading-none">%{bestDuo.winRate}</div>
+            <div className="text-[10px] text-slate-400 font-bold uppercase mt-1">Duo Win Rate</div>
+          </div>
+        </div>
+      )}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {renderList('Beraber Oynadıkların (Takım / Duo)', teammates, 'bg-emerald-500/15 text-emerald-400')}
+        {renderList('Karşına Gelen Rakipler', opponents, 'bg-val-red/15 text-val-red')}
+      </div>
     </div>
   );
 }

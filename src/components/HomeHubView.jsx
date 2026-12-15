@@ -43,46 +43,50 @@ const ALL_GAMES = [
   {
     id: 'apex',
     name: 'APEX LEGENDS',
-    subtitle: 'Sezon 31, #1 Lider Tablosu & Steam',
-    badge: 'BETA',
-    badgeColor: 'bg-white/20 text-white',
+    subtitle: 'Yakında • Canlı API Hazırlanıyor',
+    badge: 'BETA • YAKINDA',
+    badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-500/35',
     gradient: 'from-[#dc2626] via-[#5c1118] to-[#0c1018]',
-    accent: 'border-red-500/40',
+    accent: 'border-red-500/25',
     icon: Flame,
-    art: null
+    art: null,
+    comingSoon: true
   },
   {
     id: 'cs2',
     name: 'COUNTER-STRIKE 2',
-    subtitle: 'Premier ELO, Harita & Silah Analizi',
-    badge: 'BETA',
-    badgeColor: 'bg-white/20 text-white',
+    subtitle: 'Yakında • Faceit & Premier API',
+    badge: 'BETA • YAKINDA',
+    badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-500/35',
     gradient: 'from-[#f59e0b] via-[#5b3808] to-[#0c1018]',
-    accent: 'border-amber-500/40',
+    accent: 'border-amber-500/25',
     icon: Bomb,
-    art: null
+    art: null,
+    comingSoon: true
   },
   {
     id: 'fortnite',
     name: 'FORTNITE',
-    subtitle: 'Battle Royale, K/D & Galibiyet Takibi',
-    badge: 'BETA',
-    badgeColor: 'bg-white/20 text-white',
+    subtitle: 'Yakında • Battle Royale API',
+    badge: 'BETA • YAKINDA',
+    badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-500/35',
     gradient: 'from-[#8b5cf6] via-[#3b1c7a] to-[#0c1018]',
-    accent: 'border-violet-500/40',
+    accent: 'border-violet-500/25',
     icon: Gamepad2,
-    art: null
+    art: null,
+    comingSoon: true
   },
   {
     id: 'rocketleague',
     name: 'ROCKET LEAGUE',
-    subtitle: 'MMR Takibi, Rank & Sezon İlerlemesi',
-    badge: 'BETA',
-    badgeColor: 'bg-white/20 text-white',
+    subtitle: 'Yakında • MMR & Rank Takibi',
+    badge: 'BETA • YAKINDA',
+    badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-500/35',
     gradient: 'from-[#0ea5e9] via-[#0c3b5e] to-[#0c1018]',
-    accent: 'border-sky-500/40',
+    accent: 'border-sky-500/25',
     icon: Gauge,
-    art: null
+    art: null,
+    comingSoon: true
   }
 ];
 
@@ -133,7 +137,7 @@ export default function HomeHubView({
     onSearchPlayer(searchGame, q);
   };
 
-  const myGames = ALL_GAMES.filter((g) => pinnedIds.includes(g.id));
+  const myGames = ALL_GAMES.filter((g) => !g.comingSoon && pinnedIds.includes(g.id));
 
   return (
     <div className="min-h-full bg-[#07090e] text-white font-sans">
@@ -164,10 +168,8 @@ export default function HomeHubView({
             <form onSubmit={handleQuickSubmit} className="space-y-2.5 pt-2">
               <div className="flex flex-wrap gap-1.5">
                 {[
-                  { id: 'valorant', label: 'Valorant' },
-                  { id: 'lol', label: 'LoL' },
-                  { id: 'apex', label: 'Apex' },
-                  { id: 'cs2', label: 'CS2' }
+                  { id: 'valorant', label: 'Valorant (Canlı)' },
+                  { id: 'lol', label: 'League of Legends (Canlı)' }
                 ].map((g) => (
                   <button
                     key={g.id}
@@ -381,8 +383,15 @@ export default function HomeHubView({
                 return (
                   <div
                     key={g.id}
-                    onClick={() => onSelectGame(g.id)}
-                    className={`group relative h-56 rounded-2xl overflow-hidden border ${g.accent} bg-gradient-to-b ${g.gradient} cursor-pointer transition-all hover:-translate-y-1 hover:shadow-2xl`}
+                    onClick={() => {
+                      if (!g.comingSoon) onSelectGame(g.id);
+                    }}
+                    title={g.comingSoon ? `${g.name} — Yakında (Beta)` : g.name}
+                    className={`group relative h-56 rounded-2xl overflow-hidden border ${g.accent} bg-gradient-to-b ${g.gradient} transition-all ${
+                      g.comingSoon
+                        ? 'opacity-65 cursor-not-allowed'
+                        : 'cursor-pointer hover:-translate-y-1 hover:shadow-2xl'
+                    }`}
                   >
                     {g.art ? (
                       <img
@@ -391,21 +400,23 @@ export default function HomeHubView({
                         className="absolute inset-0 w-full h-full object-cover object-top opacity-70 group-hover:opacity-90 group-hover:scale-105 transition duration-500"
                       />
                     ) : (
-                      <div className="absolute inset-0 flex items-center justify-center opacity-20 group-hover:opacity-35 transition">
+                      <div className="absolute inset-0 flex items-center justify-center opacity-20">
                         <Icon className="w-20 h-20 text-white" />
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-transparent" />
-                    <button
-                      type="button"
-                      onClick={(e) => togglePinGame(e, g.id)}
-                      className={`absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 transition ${
-                        isPinned ? 'text-yellow-400' : 'text-slate-400 hover:text-white'
-                      }`}
-                      title={isPinned ? 'Favorilerden çıkar' : 'Oyunlarıma ekle'}
-                    >
-                      <Star className={`w-3.5 h-3.5 ${isPinned ? 'fill-yellow-400' : ''}`} />
-                    </button>
+                    {!g.comingSoon && (
+                      <button
+                        type="button"
+                        onClick={(e) => togglePinGame(e, g.id)}
+                        className={`absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 transition ${
+                          isPinned ? 'text-yellow-400' : 'text-slate-400 hover:text-white'
+                        }`}
+                        title={isPinned ? 'Favorilerden çıkar' : 'Oyunlarıma ekle'}
+                      >
+                        <Star className={`w-3.5 h-3.5 ${isPinned ? 'fill-yellow-400' : ''}`} />
+                      </button>
+                    )}
                     <span className={`absolute top-2 left-2 px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${g.badgeColor}`}>
                       {g.badge}
                     </span>
