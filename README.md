@@ -1,6 +1,6 @@
 # 🦅 WINGMAN.GG — Esports Analytics & Live Companion (Desktop, Web & Mobile)
 
-Tracker.gg, VLR.gg ve Blitz tarzında geliştirilmiş, hem **masaüstü programı (Electron)** olarak pencere içinde çalışan hem de istenildiğinde **web tarayıcısı (React/Vite)** üzerinden kullanılabilen hibrit espor ve istatistik takip uygulaması.
+Tracker.gg, OP.GG ve Blitz tarzında geliştirilmiş, hem **masaüstü programı (Electron)** olarak pencere içinde çalışan hem de istenildiğinde **web tarayıcısı (React/Vite)** üzerinden kullanılabilen hibrit espor ve istatistik takip uygulaması.
 
 ---
 
