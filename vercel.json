@@ -35,6 +35,10 @@
   "rewrites": [
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/download", "destination": "/download.html" },
+    { "source": "/api/health", "destination": "/api/version?health=1" },
+    { "source": "/api/paytr-token", "destination": "/api/order-webhook?provider=paytr-token" },
+    { "source": "/api/paytr-callback", "destination": "/api/order-webhook?provider=paytr-callback" },
+    { "source": "/api/shopier-callback", "destination": "/api/order-webhook?provider=shopier-callback" },
     { "source": "/((?!api/|assets/|.*\\..*).*)", "destination": "/index.html" }
   ]
 }
