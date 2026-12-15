@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { getRedisConfig } from './_vipHelper.js';
 
 // Vercel Serverless Function: Real BOZKURT.GG License Verification, Generation & PC+Mobile Pairing Server
 // Supports:
@@ -18,12 +19,6 @@ const PRESET_KEYS = {};
 
 // In-memory fallback store (persists across warm serverless invocations)
 const memStore = globalThis.__bozkurtLicenseStore || (globalThis.__bozkurtLicenseStore = new Map());
-
-function getRedisConfig() {
-  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim().replace(/\/+$/, '');
-  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
-  return { url, token };
-}
 
 async function getKeyRecord(cleanKey) {
   const { url: redisUrl, token: redisToken } = getRedisConfig();

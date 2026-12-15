@@ -1,5 +1,28 @@
 import crypto from 'crypto';
 
+export function getRedisConfig(env = process.env) {
+  const directPairs = [
+    ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+    ['KV_REST_API_URL', 'KV_REST_API_TOKEN']
+  ];
+  for (const [uKey, tKey] of directPairs) {
+    const url = (env[uKey] || '').trim().replace(/\/+$/, '');
+    const token = (env[tKey] || '').trim();
+    if (url && token) return { url, token };
+  }
+
+  // Fallback for custom-prefixed Vercel Marketplace integrations (e.g. SKY_KV_REST_API_URL)
+  for (const key of Object.keys(env)) {
+    if (key.endsWith('_REST_API_URL') || key.endsWith('_REDIS_REST_URL')) {
+      const tokenKey = key.replace(/_URL$/, '_TOKEN');
+      const url = (env[key] || '').trim().replace(/\/+$/, '');
+      const token = (env[tokenKey] || '').trim();
+      if (url && token) return { url, token };
+    }
+  }
+  return { url: '', token: '' };
+}
+
 export function resolveVipPlan(rawPlanInput = 'MONTHLY') {
   const rawPlan = String(rawPlanInput || 'MONTHLY').toUpperCase();
   if (rawPlan.includes('WEEK') || rawPlan.includes('HAFTALIK')) {

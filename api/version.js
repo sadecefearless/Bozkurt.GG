@@ -1,3 +1,5 @@
+import { getRedisConfig } from './_vipHelper.js';
+
 // Vercel Serverless Function: Desktop App Version, Update Feed & Health Diagnostics for WINGMAN.GG
 function escapeHtml(str = '') {
   return String(str)
@@ -129,15 +131,13 @@ export default async function handler(req, res) {
   const latestVersion = (env.APP_LATEST_VERSION || '1.0.0').trim();
 
   if (req.query?.health === '1') {
+    const redisCfg = getRedisConfig(env);
     const checks = {
       henrikApi: Boolean((env.HENRIK_API_KEY || env.VITE_HENRIK_API_KEY || '').trim()),
       riotLolApi: Boolean((env.RIOT_API_KEY || env.VITE_RIOT_API_KEY || '').trim()),
       geminiAi: Boolean((env.GEMINI_API_KEY || env.VITE_GEMINI_API_KEY || '').trim()),
       licenseSecret: Boolean((env.LICENSE_SECRET || '').trim()),
-      upstashRedis: Boolean(
-        (env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || '').trim() &&
-        (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || '').trim()
-      ),
+      upstashRedis: Boolean(redisCfg.url && redisCfg.token),
       shopierOsb: Boolean((env.SHOPIER_API_SECRET || '').trim()),
       paytrLive: Boolean(
         (env.PAYTR_MERCHANT_ID || '').trim() &&
