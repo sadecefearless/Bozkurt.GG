@@ -19,9 +19,14 @@ const PRESET_KEYS = {};
 // In-memory fallback store (persists across warm serverless invocations)
 const memStore = globalThis.__bozkurtLicenseStore || (globalThis.__bozkurtLicenseStore = new Map());
 
+function getRedisConfig() {
+  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim().replace(/\/+$/, '');
+  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
+  return { url, token };
+}
+
 async function getKeyRecord(cleanKey) {
-  const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
-  const redisToken = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  const { url: redisUrl, token: redisToken } = getRedisConfig();
   const storageKey = `bozkurt:lic:${cleanKey}`;
 
   if (redisUrl && redisToken) {
@@ -42,8 +47,7 @@ async function getKeyRecord(cleanKey) {
 }
 
 async function saveKeyRecord(cleanKey, record) {
-  const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
-  const redisToken = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  const { url: redisUrl, token: redisToken } = getRedisConfig();
   const storageKey = `bozkurt:lic:${cleanKey}`;
 
   memStore.set(storageKey, record);

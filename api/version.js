@@ -134,7 +134,10 @@ export default async function handler(req, res) {
       riotLolApi: Boolean((env.RIOT_API_KEY || env.VITE_RIOT_API_KEY || '').trim()),
       geminiAi: Boolean((env.GEMINI_API_KEY || env.VITE_GEMINI_API_KEY || '').trim()),
       licenseSecret: Boolean((env.LICENSE_SECRET || '').trim()),
-      upstashRedis: Boolean((env.UPSTASH_REDIS_REST_URL || '').trim() && (env.UPSTASH_REDIS_REST_TOKEN || '').trim()),
+      upstashRedis: Boolean(
+        (env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || '').trim() &&
+        (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || '').trim()
+      ),
       shopierOsb: Boolean((env.SHOPIER_API_SECRET || '').trim()),
       paytrLive: Boolean(
         (env.PAYTR_MERCHANT_ID || '').trim() &&

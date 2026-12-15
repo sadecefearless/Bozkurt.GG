@@ -26,8 +26,8 @@ export default async function handler(req, res) {
   }
 
   const storageKey = makeProfileKey(cleanEmail, cleanLic);
-  const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
-  const redisToken = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim().replace(/\/+$/, '');
+  const redisToken = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
   const hasRedis = Boolean(redisUrl && redisToken);
 
   if (action === 'push') {
