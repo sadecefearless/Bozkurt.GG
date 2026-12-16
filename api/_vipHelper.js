@@ -25,14 +25,23 @@ export function getRedisConfig(env = process.env) {
 
 export function resolveVipPlan(rawPlanInput = 'MONTHLY') {
   const rawPlan = String(rawPlanInput || 'MONTHLY').toUpperCase();
-  if (rawPlan.includes('WEEK') || rawPlan.includes('HAFTALIK')) {
-    return { tierChar: 'W', tierLabel: 'Haftalık VIP (7 Gün)', days: 7 };
+  if (rawPlan.includes('DUO') || rawPlan.includes('ARKADAŞ') || rawPlan.includes('ARKADAS') || rawPlan.includes('2 KİŞİ')) {
+    return { tierChar: 'D', tierLabel: 'Duo / 2 Arkadaş VIP (30 Gün)', days: 30 };
   }
-  if (rawPlan.includes('ANNUAL') || rawPlan.includes('YILLIK') || rawPlan.includes('YEAR')) {
+  if (rawPlan.includes('QUARTER') || rawPlan.includes('3 AY') || rawPlan.includes('90 GÜN') || rawPlan.includes('90 GUN') || rawPlan.includes('SEZON')) {
+    return { tierChar: 'Q', tierLabel: '3 Aylık Sezonluk VIP (90 Gün)', days: 90 };
+  }
+  if (rawPlan.includes('SEMI') || rawPlan.includes('6 AY') || rawPlan.includes('180 GÜN') || rawPlan.includes('180 GUN')) {
+    return { tierChar: 'S', tierLabel: '6 Aylık VIP (180 Gün)', days: 180 };
+  }
+  if (rawPlan.includes('ANNUAL') || rawPlan.includes('YILLIK') || rawPlan.includes('YEAR') || rawPlan.includes('365')) {
     return { tierChar: 'Y', tierLabel: 'Yıllık Pro (365 Gün)', days: 365 };
   }
-  if (rawPlan.includes('LIFETIME') || rawPlan.includes('SINIRSIZ') || rawPlan === 'VIP') {
+  if (rawPlan.includes('LIFETIME') || rawPlan.includes('SINIRSIZ') || rawPlan === 'VIP' || rawPlan.includes('ÖMÜR')) {
     return { tierChar: 'V', tierLabel: 'VIP Sınırsız (Ömür Boyu)', days: 3650 };
+  }
+  if (rawPlan.includes('WEEK') || rawPlan.includes('HAFTALIK')) {
+    return { tierChar: 'W', tierLabel: 'Haftalık VIP (7 Gün)', days: 7 };
   }
   return { tierChar: 'M', tierLabel: 'Aylık VIP (30 Gün)', days: 30 };
 }

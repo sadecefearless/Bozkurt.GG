@@ -29,9 +29,10 @@ import {
   getSavedGoogleEmail,
   saveLicense
 } from '../services/licenseService';
-import { APP_CONFIG } from '../config';
+import { resolveCheckoutUrl } from '../config';
 
-export default function LicenseGate({ onActivate, onSkipToFree, isModal = false, onClose, trialExpiredNotice = false }) {
+export default function LicenseGate({ onActivate, onSkipToFree, isModal = false, onClose, trialExpiredNotice = false, lang = 'tr' }) {
+  const isEn = lang === 'en';
   const [keyInput, setKeyInput] = useState('');
   const [googleEmail, setGoogleEmail] = useState('');
   const [hwid, setHwid] = useState('');
@@ -54,18 +55,21 @@ export default function LicenseGate({ onActivate, onSkipToFree, isModal = false,
 
   const [selectedPlanName, setSelectedPlanName] = useState(null);
 
-  const handleQuickPlan = (planName, price, days) => {
+  const handleQuickPlan = (planId, planName, price, days) => {
     setSelectedPlanName(`${planName} (${price} • ${days})`);
-    const checkoutBase = APP_CONFIG.CHECKOUT_URL;
-    if (checkoutBase) {
-      const sep = checkoutBase.includes('?') ? '&' : '?';
-      window.open(`${checkoutBase}${sep}plan=${encodeURIComponent(planName)}`, '_blank', 'noopener,noreferrer');
+    const targetUrl = resolveCheckoutUrl(planId, lang);
+    if (targetUrl) {
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
     }
     setStatus({
       type: 'info',
-      message: checkoutBase
-        ? `${planName} (${price}) için satın alma sayfası açıldı. Ödeme sonrası size verilen BZK-... VIP kodunu aşağıya girin.`
-        : `${planName} (${price} / ${days}) seçildi. Satın alma sonrası size verilen BZK-... VIP kodunu aşağıya girip etkinleştirin.`
+      message: targetUrl
+        ? isEn
+          ? `${planName} (${price}) checkout opened. After payment, enter your BZK-... VIP key below.`
+          : `${planName} (${price}) için Shopier ödeme sayfası açıldı. Ödeme sonrası size verilen BZK-... VIP kodunu aşağıya girin.`
+        : isEn
+          ? `${planName} (${price} / ${days}) selected. Enter your BZK-... key below to activate.`
+          : `${planName} (${price} / ${days}) seçildi. Satın alma sonrası size verilen BZK-... VIP kodunu aşağıya girip etkinleştirin.`
     });
   };
 
@@ -107,12 +111,23 @@ export default function LicenseGate({ onActivate, onSkipToFree, isModal = false,
     }
   };
 
-  const miniPlans = [
-    { id: 'weekly', name: 'Haftalık', price: '₺29', period: '/hafta', days: '7 Gün' },
-    { id: 'monthly', name: 'Aylık', price: '₺69', period: '/ay', days: '30 Gün', popular: true },
-    { id: 'annual', name: 'Yıllık', price: '₺290', period: '/yıl', days: '365 Gün', save: '%65 İndirim' },
-    { id: 'lifetime', name: 'Sınırsız', price: '₺490', period: 'tek sefer', days: 'Ömür Boyu', save: 'Kral' },
-  ];
+  const miniPlans = isEn
+    ? [
+        { id: 'monthly', name: 'Monthly', price: '$4.99', period: '/mo', days: '30 Days' },
+        { id: 'duo', name: 'Duo (2 Players)', price: '$7.99', period: '/mo', days: '2 Friends', save: 'Shared' },
+        { id: 'quarterly', name: '3 Months', price: '$11.99', period: '/3 mo', days: '90 Days', save: '20% Off' },
+        { id: 'semiannual', name: '6 Months', price: '$17.99', period: '/6 mo', days: '180 Days', save: '40% Off' },
+        { id: 'annual', name: 'Annual', price: '$24.99', period: '/yr', days: '365 Days', save: '58% Off', popular: true },
+        { id: 'lifetime', name: 'Lifetime', price: '$49.99', period: 'one-time', days: 'Forever', save: 'King' },
+      ]
+    : [
+        { id: 'monthly', name: 'Aylık', price: '₺70', period: '/ay', days: '30 Gün' },
+        { id: 'duo', name: 'Duo (2 Kişi)', price: '₺110', period: '/ay', days: '2 Arkadaş', save: 'Ortak' },
+        { id: 'quarterly', name: '3 Aylık', price: '₺170', period: '/3 ay', days: '90 Gün', save: '%20' },
+        { id: 'semiannual', name: '6 Aylık', price: '₺210', period: '/6 ay', days: '180 Gün', save: '%50' },
+        { id: 'annual', name: 'Yıllık', price: '₺290', period: '/yıl', days: '365 Gün', save: '%65', popular: true },
+        { id: 'lifetime', name: 'Sınırsız', price: '₺490', period: 'tek sefer', days: 'Ömür Boyu', save: 'Kral' },
+      ];
 
   return (
     <div className={`fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none font-sans overflow-y-auto`}>
@@ -134,10 +149,14 @@ export default function LicenseGate({ onActivate, onSkipToFree, isModal = false,
             <span>TRACKER VIP MEMBERSHIP</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-wide font-['Teko']">
-            REKLAMSIZ VE GELİŞMİŞ PROFİL DESTEĞİ İLE PREMIUM OL
+            {isEn
+              ? 'GO PREMIUM FOR AD-FREE & PRO ESPORTS ANALYTICS'
+              : 'REKLAMSIZ VE GELİŞMİŞ PROFİL DESTEĞİ İLE PREMIUM OL'}
           </h1>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
-            Haftalık, aylık, yıllık veya sınırsız seçeneklerden birini seçin ya da sahip olduğunuz lisans kodunu girin.
+            {isEn
+              ? 'Choose a global USD plan below or enter your BZK-... license key to activate immediately.'
+              : 'Aşağıdan size uygun paketi seçin ya da sahip olduğunuz lisans kodunu girin.'}
           </p>
         </div>
 
@@ -150,12 +169,12 @@ export default function LicenseGate({ onActivate, onSkipToFree, isModal = false,
           </div>
         )}
 
-        {/* 4 Mini Plan Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {/* 6 Mini Plan Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {miniPlans.map((pl) => (
             <div
               key={pl.id}
-              onClick={() => handleQuickPlan(pl.name, pl.price, pl.days)}
+              onClick={() => handleQuickPlan(pl.id, pl.name, pl.price, pl.days)}
               className={`p-3 rounded-2xl border text-center transition cursor-pointer relative group ${
                 pl.popular
                   ? 'bg-yellow-500/10 border-yellow-500/50 hover:bg-yellow-500/20 shadow-[0_0_15px_rgba(234,179,8,0.2)]'
@@ -174,7 +193,7 @@ export default function LicenseGate({ onActivate, onSkipToFree, isModal = false,
                 type="button"
                 className="w-full py-1 rounded-lg bg-white/10 group-hover:bg-yellow-500 group-hover:text-black text-slate-300 font-bold text-[10px] transition"
               >
-                Satın Al / Seç
+                {isEn ? 'Buy / Select' : 'Satın Al / Seç'}
               </button>
             </div>
           ))}
@@ -266,7 +285,7 @@ export default function LicenseGate({ onActivate, onSkipToFree, isModal = false,
               ) : (
                 <Crown className="w-4 h-4" />
               )}
-              <span>Lisans Kodunu Etkinleştir</span>
+              <span>{isEn ? 'Activate License Key' : 'Lisans Kodunu Etkinleştir'}</span>
             </button>
 
             {onSkipToFree && (
@@ -275,7 +294,7 @@ export default function LicenseGate({ onActivate, onSkipToFree, isModal = false,
                 onClick={onSkipToFree}
                 className="py-3 px-4 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-semibold text-xs rounded-xl border border-white/5 transition flex items-center justify-center gap-1.5"
               >
-                <span>Ücretsiz Devam Et</span>
+                <span>{isEn ? 'Continue Free' : 'Ücretsiz Devam Et'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}

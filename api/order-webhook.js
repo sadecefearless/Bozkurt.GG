@@ -9,10 +9,12 @@ import { getRedisConfig, resolveVipPlan, generateBzkKey, sendVipLicenseEmail } f
 //   - /api/paytr-callback    : PayTR payment callback (provider=paytr-callback)
 
 const PLAN_PRICES_KURUS = {
-  weekly: { amount: 4900, label: 'WINGMAN.GG Haftalık VIP (7 Gün)' },
-  monthly: { amount: 14900, label: 'WINGMAN.GG Aylık VIP (30 Gün)' },
-  annual: { amount: 99900, label: 'WINGMAN.GG Yıllık Pro (365 Gün)' },
-  lifetime: { amount: 199900, label: 'WINGMAN.GG VIP Sınırsız' }
+  monthly: { amount: 7000, label: 'WINGMAN.GG Aylık VIP (30 Gün)' },
+  duo: { amount: 11000, label: 'WINGMAN.GG Duo / 2 Arkadaş VIP (30 Gün)' },
+  quarterly: { amount: 17000, label: 'WINGMAN.GG 3 Aylık Sezonluk VIP (90 Gün)' },
+  semiannual: { amount: 21000, label: 'WINGMAN.GG 6 Aylık VIP (180 Gün)' },
+  annual: { amount: 29000, label: 'WINGMAN.GG Yıllık Pro (365 Gün)' },
+  lifetime: { amount: 49000, label: 'WINGMAN.GG VIP Sınırsız' }
 };
 
 function parseBody(req) {
@@ -139,9 +141,11 @@ async function handlePaytrCallback(req, res) {
   if (status === 'success') {
     const amountNum = parseInt(totalAmount, 10) || 0;
     let planHint = 'MONTHLY';
-    if (amountNum >= 180000) planHint = 'LIFETIME';
-    else if (amountNum >= 85000) planHint = 'ANNUAL';
-    else if (amountNum <= 7000) planHint = 'WEEKLY';
+    if (amountNum >= 40000) planHint = 'LIFETIME';
+    else if (amountNum >= 25000) planHint = 'ANNUAL';
+    else if (amountNum >= 19500) planHint = 'SEMIANNUAL';
+    else if (amountNum >= 14500) planHint = 'QUARTERLY';
+    else if (amountNum >= 9500) planHint = 'DUO';
 
     const { tierChar, tierLabel } = resolveVipPlan(planHint);
     const key = generateBzkKey(tierChar);
@@ -179,11 +183,48 @@ async function handleShopierCallback(req, res) {
     if (status && status !== 'success') return res.status(200).send('success');
 
     const customerEmail = String(decodedJson?.email || '').trim().toLowerCase();
-    const productName = String(decodedJson?.productname || decodedJson?.product_name || 'MONTHLY');
-    const { tierChar, tierLabel } = resolveVipPlan(productName);
-    const key = generateBzkKey(tierChar);
+    const firstListProduct = Array.isArray(decodedJson?.productlist) ? decodedJson.productlist[0] : null;
+    const rawName = String(
+      firstListProduct?.name ||
+      firstListProduct?.title ||
+      decodedJson?.productname ||
+      decodedJson?.product_name ||
+      ''
+    ).trim();
+    const priceVal = parseFloat(decodedJson?.price || decodedJson?.total_order_value || '0') || 0;
 
-    await sendVipLicenseEmail({ customerEmail, key, tierLabel });
+    let planHint = rawName;
+    if (!planHint || (!/duo|arkadaş|arkadas|quarter|3\s*ay|semi|6\s*ay|month|ayl|annual|yıl|year|lifetime|sınırsız|week|hafta/i.test(planHint) && priceVal > 0)) {
+      if (priceVal <= 90) planHint = 'MONTHLY';
+      else if (priceVal <= 140) planHint = 'DUO';
+      else if (priceVal <= 190) planHint = 'QUARTERLY';
+      else if (priceVal <= 250) planHint = 'SEMIANNUAL';
+      else if (priceVal <= 390) planHint = 'ANNUAL';
+      else planHint = 'LIFETIME';
+    }
+
+    const { tierChar, tierLabel } = resolveVipPlan(planHint);
+    const tierCfg = STOCK_POOL_TIERS.find((t) => t.tierChar === tierChar) || STOCK_POOL_TIERS[1];
+
+    // Pull key from auto-replenishing Redis pool (alerts & refills at <25)
+    const { keys } = await ensureAndReplenishTier(tierCfg, 1, TARGET_POOL_SIZE, false);
+    const key = keys.shift() || generateBzkKey(tierChar);
+    await savePoolKeys(tierCfg.id, keys);
+    const afterPool = await ensureAndReplenishTier(tierCfg, MIN_POOL_THRESHOLD, TARGET_POOL_SIZE, true);
+
+    const emailSent = await sendVipLicenseEmail({ customerEmail, key, tierLabel });
+
+    // Notify admin via Discord + Telegram immediately on sale
+    const saleText = `🎉 YENİ SHOPİER VIP SATIŞI!\n• Paket: ${tierLabel}\n• Alıcı: ${customerEmail || 'Belirtilmedi'}\n• Teslim Edilen Kod: ${key}\n• Otomatik Mail: ${emailSent ? '✅ Gönderildi' : '❌ RESEND_API_KEY yok (elle gönder)'}\n• Kalan Havuz Stoğu: ${afterPool.keys.length}`;
+    await sendLowStockAlert({
+      tierCfg,
+      countBefore: afterPool.keys.length,
+      countAfter: afterPool.keys.length,
+      added: 0,
+      customText: saleText,
+      customTitle: '🎉 Yeni Shopier VIP Satışı!'
+    });
+
     res.setHeader('Content-Type', 'text/plain');
     return res.status(200).send('success');
   } catch {
@@ -192,8 +233,10 @@ async function handleShopierCallback(req, res) {
 }
 
 const STOCK_POOL_TIERS = [
-  { id: 'weekly', tierChar: 'W', label: 'Haftalık VIP (7 Gün)' },
   { id: 'monthly', tierChar: 'M', label: 'Aylık VIP (30 Gün)' },
+  { id: 'duo', tierChar: 'D', label: 'Duo / 2 Arkadaş VIP (30 Gün)' },
+  { id: 'quarterly', tierChar: 'Q', label: '3 Aylık Sezonluk VIP (90 Gün)' },
+  { id: 'semiannual', tierChar: 'S', label: '6 Aylık VIP (180 Gün)' },
   { id: 'annual', tierChar: 'Y', label: 'Yıllık Pro (365 Gün)' },
   { id: 'lifetime', tierChar: 'V', label: 'VIP Sınırsız (Ömür Boyu)' }
 ];
@@ -326,7 +369,16 @@ async function sendTelegramWithAutoDiscovery(tgToken, configuredChatId, textMsg)
   };
 }
 
-async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTest = false, includeDetails = false }) {
+async function sendLowStockAlert({
+  tierCfg,
+  countBefore,
+  countAfter,
+  added,
+  isTest = false,
+  includeDetails = false,
+  customText = '',
+  customTitle = ''
+}) {
   const discordUrl = (process.env.ADMIN_DISCORD_WEBHOOK || '').trim();
   const discordUserId = (process.env.ADMIN_DISCORD_USER_ID || '').replace(/[<@!>\s]/g, '');
   const tgToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
@@ -335,27 +387,30 @@ async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTe
   const adminEmail = (process.env.ADMIN_NOTIFY_EMAIL || '').trim();
   const mailFrom = (process.env.MAIL_FROM || 'WINGMAN.GG Stok <onboarding@resend.dev>').trim();
 
-  const textMsg = isTest
+  const textMsg = customText
+    ? customText
+    : isTest
     ? `✅ WINGMAN.GG Stok Bildirim Testi: Bildirim kanalınız aktif! Havuz 25 kodun altına düştüğünde otomatik +100 kod üretilip size buradan haber verilecek.`
     : `⚠️ WINGMAN.GG Stok Uyarısı: "${tierCfg.label}" paketinde kalan VIP kodu ${countBefore} adede düştü! Sistem otomatik olarak +${added} yeni kod üretip stoğu ${countAfter} adede çıkardı — bilginiz olsun.`;
 
   const jobs = [];
   if (discordUrl.startsWith('https://discord.com/api/webhooks/')) {
     const mentionPrefix = /^\d{15,22}$/.test(discordUserId) ? `<@${discordUserId}> ` : '';
+    const embedTitle = customTitle || (isTest ? '✅ Stok Bildirim Testi' : '⚠️ VIP Stok Azaldı — Otomatik Yenilendi!');
     jobs.push(
       fetch(discordUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: 'WINGMAN.GG Stok Botu',
-          content: mentionPrefix ? `${mentionPrefix}${isTest ? 'Bildirim testi başarılı!' : 'VIP stok azaldı, otomatik yenilendi!'}` : undefined,
+          content: mentionPrefix ? `${mentionPrefix}${customTitle || (isTest ? 'Bildirim testi başarılı!' : 'VIP stok azaldı, otomatik yenilendi!')}` : undefined,
           allowed_mentions: /^\d{15,22}$/.test(discordUserId) ? { users: [discordUserId] } : undefined,
           embeds: [
             {
-              title: isTest ? '✅ Stok Bildirim Testi' : '⚠️ VIP Stok Azaldı — Otomatik Yenilendi!',
+              title: embedTitle,
               description: textMsg,
-              color: isTest ? 3447003 : 15844367,
-              fields: isTest
+              color: customTitle ? 3066993 : isTest ? 3447003 : 15844367,
+              fields: isTest || customText
                 ? []
                 : [
                     { name: 'Paket', value: tierCfg.label, inline: true },

@@ -27,9 +27,10 @@ import {
   redeemFriendReferralCode
 } from '../services/licenseService';
 import { pushUserNotification } from '../services/notificationService';
-import { APP_CONFIG } from '../config';
+import { APP_CONFIG, resolveCheckoutUrl } from '../config';
 
-export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
+export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang = 'tr' }) {
+  const isEn = lang === 'en';
   const [subTab, setSubTab] = useState('membership');
   const [keyInput, setKeyInput] = useState('');
   const [googleEmail, setGoogleEmail] = useState(() => getSavedGoogleEmail());
@@ -42,7 +43,9 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
   const [copiedRef, setCopiedRef] = useState(false);
 
   const handleCopyReferral = () => {
-    const shareText = `WINGMAN.GG'ye katıl, benim davet kodumla (${referral.myCode}) anında +7 Gün Ücretsiz VIP kazan!`;
+    const shareText = isEn
+      ? `Join WINGMAN.GG and get +7 Days Free VIP instantly with my referral code: ${referral.myCode}`
+      : `WINGMAN.GG'ye katıl, benim davet kodumla (${referral.myCode}) anında +7 Gün Ücretsiz VIP kazan!`;
     navigator.clipboard.writeText(shareText);
     setCopiedRef(true);
     setTimeout(() => setCopiedRef(false), 2000);
@@ -54,10 +57,15 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
     if (res.ok) {
       setReferral(res.state);
       setFriendCodeInput('');
-      setRefMsg({ type: 'success', text: res.message });
+      setRefMsg({
+        type: 'success',
+        text: isEn ? 'Referral accepted! +7 Days Free VIP activated on your device.' : res.message
+      });
       pushUserNotification({
-        title: '🎁 +7 Gün Ücretsiz VIP Kazandın!',
-        desc: 'Arkadaş davet kodu onaylandı ve hesabına 7 günlük VIP erişim tanımlandı.'
+        title: isEn ? '🎁 +7 Days Free VIP Unlocked!' : '🎁 +7 Gün Ücretsiz VIP Kazandın!',
+        desc: isEn
+          ? 'Your friend referral code was verified and +7 days of VIP access has been activated.'
+          : 'Arkadaş davet kodu onaylandı ve hesabına 7 günlük VIP erişim tanımlandı.'
       });
       setTimeout(() => onActivatePro(res.license), 700);
     } else {
@@ -68,112 +76,261 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
   const isPro = license?.isPro;
   const hwid = getOrCreateHWID();
 
-  const plans = [
-    {
-      id: 'weekly',
-      name: 'PREMIUM HAFTALIK',
-      label: 'Haftalık Deneme',
-      price: '₺30',
-      period: '/hafta',
-      usdPrice: '$0.99',
-      saveBadge: null,
-      popular: false,
-      features: [
-        'Tüm Reklamları Kaldır (No Ads)',
-        'AI Espor Koçu & Maç Analizi',
-        'Canlı Lobi Radarı Sınırsız Erişim',
-        'VIP Lineup Kütüphanesi & Crosshairler',
-        'Öncelikli Destek'
+  const plans = isEn
+    ? [
+        {
+          id: 'monthly',
+          name: 'MONTHLY VIP',
+          label: '30 Days Access',
+          price: '$4.99',
+          period: '/mo',
+          usdPrice: 'Global USD',
+          saveBadge: null,
+          popular: false,
+          features: [
+            'Remove All Ads (100% Ad-Free)',
+            'AI Esports Coach & Post-Match Review',
+            'Live Match Radar & In-Game Overlay',
+            'Pro Lineup Vault & Crosshair Studio',
+            'VIP Gold Badge & Device Protection'
+          ]
+        },
+        {
+          id: 'duo',
+          name: 'DUO / 2 FRIENDS',
+          label: 'Shared VIP (30 Days • 2 Users)',
+          price: '$7.99',
+          period: '/mo',
+          usdPrice: '$3.99 / player',
+          subText: 'Only $3.99 per friend',
+          saveBadge: '2 Players',
+          popular: false,
+          features: [
+            '2 Independent Friend Accounts & PCs',
+            'No Same Wi-Fi or Google Lock Needed',
+            'Full VIP Features for Both Players',
+            'AI Esports Coach & Duo Synergy Stats',
+            '100% Ad-Free Experience'
+          ]
+        },
+        {
+          id: 'quarterly',
+          name: '3-MONTH SEASON',
+          label: 'Seasonal Pass (90 Days)',
+          price: '$11.99',
+          period: '/3 mo',
+          usdPrice: '$4.00/mo',
+          subText: 'Only $4.00/month',
+          saveBadge: 'Save 20%',
+          popular: false,
+          features: [
+            'Full Valorant / LoL Act Coverage',
+            'Unlimited AI Esports Tactical Coaching',
+            'Custom Profile Frames & Gold Badge',
+            'Pro Crosshair & Map Lineup Archive',
+            'Priority Support & Device Protection'
+          ]
+        },
+        {
+          id: 'semiannual',
+          name: '6-MONTH PRO',
+          label: 'Half-Year VIP (180 Days)',
+          price: '$17.99',
+          period: '/6 mo',
+          usdPrice: '$3.00/mo',
+          subText: 'Only $3.00/month',
+          saveBadge: 'Save 40%',
+          popular: false,
+          features: [
+            '180 Days Uninterrupted VIP Access',
+            'Voice AI Coach & Match Breakdown',
+            'All Exclusive Profile Borders',
+            'Early Access to Upcoming Game Trackers',
+            'VIP Gold Badge & Priority Support'
+          ]
+        },
+        {
+          id: 'annual',
+          name: 'ANNUAL PRO',
+          label: 'Best Value (365 Days)',
+          price: '$24.99',
+          period: '/yr',
+          usdPrice: '$2.08/mo',
+          subText: 'Only $2.08/month',
+          saveBadge: 'Save 58%',
+          popular: true,
+          featured: true,
+          features: [
+            'Remove All Ads (100% Ad-Free)',
+            'All Custom Profile Frames & Badges',
+            'AI Voice Coach & Match Analysis',
+            '365 Days Across All Supported Games',
+            'Exclusive VIP Discord Role & Perks',
+            'Instant Access to New Trackers & Tools'
+          ]
+        },
+        {
+          id: 'lifetime',
+          name: 'LIFETIME KING',
+          label: 'Pay Once • Forever VIP',
+          price: '$49.99',
+          period: 'one-time',
+          usdPrice: 'No renewal',
+          subText: 'Pay once, own forever',
+          saveBadge: 'Lifetime VIP',
+          popular: false,
+          features: [
+            'Lifetime Ad-Free & Full VIP Access',
+            'All Future Features & Games Included',
+            'Exclusive Golden Crown Profile Badge',
+            'Unlimited AI Coach & Custom Lineups',
+            'Direct Developer VIP Support'
+          ]
+        }
       ]
-    },
-    {
-      id: 'monthly',
-      name: 'PREMIUM AYLIK',
-      label: 'Aylık Üyelik',
-      price: '70',
-      period: '/ay',
-      usdPrice: '$2.49/ay',
-      saveBadge: null,
-      popular: true,
-      features: [
-        'Tüm Reklamları Kaldır (No Ads)',
-        'Gelişmiş Profil & Çerçeve Özelleştirme',
-        'AI Espor Koçu Sınırsız Taktik Analizi',
-        'Tüm Oyunlarda (Valorant, LoL, CS2, Fortnite) Canlı Radar',
-        'Pro Crosshair Stüdyosu & 1-Tık Kodlar',
-        'VIP Altın Rozet & Cihaz (HWID) Kilidi',
-        '7/24 Öncelikli Müşteri Desteği'
-      ]
-    },
-    {
-      id: 'annual',
-      name: 'PREMIUM YILLIK',
-      label: 'Yıllık Üyelik',
-      price: '₺290',
-      period: '/yıl',
-      usdPrice: '$1.49/ay',
-      subText: 'Aylık sadece ₺24',
-      saveBadge: '%65 Tasarruf',
-      popular: false,
-      featured: true,
-      features: [
-        'Tüm Reklamları Kaldır (No Ads)',
-        'Gelişmiş Profil & Tüm Özel Çerçeveler',
-        'AI Espor Koçu & Canlı Sesli Tavsiyeler',
-        'Tüm Oyunlarda 365 Gün Kesintisiz VIP Erişim',
-        'Özel VIP Discord Rolü & Topluluk Ayrıcalığı',
-        'Yeni Çıkacak Tüm Oyun Trackerlarına Anında Erişim',
-        'Öncelikli Müşteri Desteği'
-      ]
-    },
-    {
-      id: 'lifetime',
-      name: 'PREMIUM SINIRSIZ',
-      label: 'Sınırsız / Ömür Boyu',
-      price: '₺490',
-      period: 'tek sefer',
-      usdPrice: '$19.99',
-      subText: 'Bir defa öde, sonsuza dek kullan',
-      saveBadge: 'Sınırsız VIP Kral',
-      popular: false,
-      features: [
-        'Ömür Boyu Reklamsız & Sınırsız VIP',
-        'Gelecekte Eklenecek TÜM Özellikler & Oyunlar Dahil',
-        'Özel Altın Taç Profil Rozeti',
-        'Sınırsız AI Koç & Özel Lineuplar',
-        'Doğrudan Geliştirici İletişimi & VIP Destek'
-      ]
-    }
-  ];
+    : [
+        {
+          id: 'monthly',
+          name: 'PREMIUM AYLIK',
+          label: 'Aylık Üyelik (30 Gün)',
+          price: '₺70',
+          period: '/ay',
+          usdPrice: null,
+          saveBadge: null,
+          popular: false,
+          features: [
+            'Tüm Reklamları Kaldır (No Ads)',
+            'AI Espor Koçu & Maç Analizi',
+            'Canlı Lobi Radarı & Overlay Erişimi',
+            'Pro Lineup Kütüphanesi & Crosshairler',
+            'VIP Altın Rozet & Cihaz (HWID) Kilidi'
+          ]
+        },
+        {
+          id: 'duo',
+          name: 'DUO / 2 ARKADAŞ',
+          label: 'Ortak VIP (30 Gün • 2 Kişi)',
+          price: '₺110',
+          period: '/ay',
+          usdPrice: null,
+          subText: 'Kişi başı aylık sadece ₺55',
+          saveBadge: '2 Kişilik',
+          popular: false,
+          features: [
+            '2 Farklı Arkadaş Hesabı & PC Desteği',
+            'Aynı Wi-Fi veya Google Şartı Yok',
+            'İki Oyuncu İçin Tüm VIP Özellikler',
+            'AI Espor Koçu & Duo Sinerji Analizi',
+            'Tüm Reklamları Kaldır (No Ads)'
+          ]
+        },
+        {
+          id: 'quarterly',
+          name: '3 AYLIK SEZON',
+          label: 'Sezonluk VIP (90 Gün)',
+          price: '₺170',
+          period: '/3 ay',
+          usdPrice: null,
+          subText: 'Aylık sadece ₺56',
+          saveBadge: '%20 Tasarruf',
+          popular: false,
+          features: [
+            '1 Valorant / LoL Sezonu Boyunca Kesintisiz',
+            'AI Espor Koçu Sınırsız Taktik Analizi',
+            'Gelişmiş Profil & Özel Çerçeveler',
+            'Pro Crosshair & Lineup Arşivi',
+            'Öncelikli Destek & Cihaz Kilidi'
+          ]
+        },
+        {
+          id: 'semiannual',
+          name: '6 AYLIK PRO',
+          label: 'Yarı Yıllık VIP (180 Gün)',
+          price: '₺210',
+          period: '/6 ay',
+          usdPrice: null,
+          subText: 'Aylık sadece ₺35',
+          saveBadge: '%50 Tasarruf',
+          popular: false,
+          features: [
+            '180 Gün Boyunca Sınırsız VIP Erişim',
+            'AI Sesli Koç & Maç Sonu Analizi',
+            'Tüm Özel Profil Çerçeveleri',
+            'Tüm Oyun Trackerlarına Erken Erişim',
+            'VIP Altın Rozet & Öncelikli Destek'
+          ]
+        },
+        {
+          id: 'annual',
+          name: 'PREMIUM YILLIK',
+          label: 'Yıllık Üyelik (365 Gün)',
+          price: '₺290',
+          period: '/yıl',
+          usdPrice: null,
+          subText: 'Aylık sadece ₺24',
+          saveBadge: '%65 Tasarruf',
+          popular: true,
+          featured: true,
+          features: [
+            'Tüm Reklamları Kaldır (No Ads)',
+            'Gelişmiş Profil & Tüm Özel Çerçeveler',
+            'AI Espor Koçu & Canlı Sesli Tavsiyeler',
+            'Tüm Oyunlarda 365 Gün Kesintisiz VIP Erişim',
+            'Özel VIP Discord Rolü & Topluluk Ayrıcalığı',
+            'Yeni Çıkacak Tüm Oyun Trackerlarına Anında Erişim'
+          ]
+        },
+        {
+          id: 'lifetime',
+          name: 'PREMIUM SINIRSIZ',
+          label: 'Sınırsız / Ömür Boyu',
+          price: '₺490',
+          period: 'tek sefer',
+          usdPrice: null,
+          subText: 'Bir defa öde, sonsuza dek kullan',
+          saveBadge: 'Sınırsız VIP Kral',
+          popular: false,
+          features: [
+            'Ömür Boyu Reklamsız & Sınırsız VIP',
+            'Gelecekte Eklenecek TÜM Özellikler & Oyunlar Dahil',
+            'Özel Altın Taç Profil Rozeti',
+            'Sınırsız AI Koç & Özel Lineuplar',
+            'Doğrudan Geliştirici İletişimi & VIP Destek'
+          ]
+        }
+      ];
 
   const handleApplyKey = async (e) => {
     e?.preventDefault();
     if (!keyInput.trim()) {
-      setStatusMsg({ type: 'error', text: 'Lütfen geçerli bir lisans kodu girin.' });
+      setStatusMsg({ type: 'error', text: isEn ? 'Please enter a valid license key.' : 'Lütfen geçerli bir lisans kodu girin.' });
       return;
     }
     if (!googleEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(googleEmail.trim())) {
-      setStatusMsg({ type: 'error', text: 'Lütfen geçerli Google e-posta adresinizi girin (zorunlu).' });
+      setStatusMsg({
+        type: 'error',
+        text: isEn ? 'Please enter a valid Google email (required for device pairing).' : 'Lütfen geçerli Google e-posta adresinizi girin (zorunlu).'
+      });
       return;
     }
     setIsProcessing(true);
-    setStatusMsg({ type: 'info', text: 'VIP lisansı sunucu üzerinden doğrulanıyor...' });
+    setStatusMsg({ type: 'info', text: isEn ? 'Verifying VIP license with server...' : 'VIP lisansı sunucu üzerinden doğrulanıyor...' });
     try {
       const res = await validateLicenseOnline(keyInput.trim(), googleEmail.trim());
       if (res.valid) {
         saveLicense(res);
         setStatusMsg({
           type: 'success',
-          text: res.message || `Tebrikler! ${res.tier} başarıyla aktif edildi.`
+          text: isEn ? `${res.tier || 'VIP'} activated successfully!` : (res.message || `Tebrikler! ${res.tier} başarıyla aktif edildi.`)
         });
         setTimeout(() => {
           onActivatePro(res);
         }, 800);
       } else {
-        setStatusMsg({ type: 'error', text: res.error || 'Geçersiz lisans kodu.' });
+        setStatusMsg({ type: 'error', text: res.error || (isEn ? 'Invalid license key.' : 'Geçersiz lisans kodu.') });
       }
     } catch {
-      setStatusMsg({ type: 'error', text: 'Sunucuya bağlanılamadı. Lütfen tekrar deneyin.' });
+      setStatusMsg({ type: 'error', text: isEn ? 'Could not reach server. Please try again.' : 'Sunucuya bağlanılamadı. Lütfen tekrar deneyin.' });
     } finally {
       setIsProcessing(false);
     }
@@ -181,13 +338,12 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
 
   const handleQuickActivate = (plan) => {
     setSelectedPlan(plan.id);
-    const checkoutBase = APP_CONFIG.SHOPIER_URL || APP_CONFIG.ITEMSATS_URL || APP_CONFIG.CHECKOUT_URL;
-    if (checkoutBase) {
-      const sep = checkoutBase.includes('?') ? '&' : '?';
-      window.open(`${checkoutBase}${sep}plan=${encodeURIComponent(plan.id)}`, '_blank', 'noopener,noreferrer');
+    const targetUrl = resolveCheckoutUrl(plan.id);
+    if (targetUrl) {
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
       setStatusMsg({
         type: 'info',
-        text: `${plan.name} (${plan.price}) satın alma sayfası açıldı. Ödeme sonrası iletilen BZK-... VIP kodunu aşağıdaki kutuya girin.`
+        text: `${plan.name} (${plan.price}) Shopier sayfası açıldı. Ödeme sonrası iletilen BZK-... VIP kodunu aşağıdaki kutuya girin.`
       });
     } else {
       setStatusMsg({
@@ -216,7 +372,7 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Membership (Üyelik Paketleri)
+            {isEn ? 'Membership' : 'Membership (Üyelik Paketleri)'}
           </button>
           <button
             onClick={() => setSubTab('frameshop')}
@@ -226,7 +382,7 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Frame Shop & Rozetler
+            {isEn ? 'Frame Shop & Badges' : 'Frame Shop & Rozetler'}
           </button>
         </div>
 
@@ -236,7 +392,9 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
             NO ADS, BETTER PROFILE SUPPORT, & EVEN MORE WITH <span className="bg-gradient-to-r from-yellow-400 to-amber-500 bg-clip-text text-transparent underline decoration-yellow-500/50">PREMIUM.</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto">
-            Reklamsız arayüz, AI Espor Koçu, sınırsız canlı radar ve profesyonel analitikler ile oyun deneyimini zirveye taşı.
+            {isEn
+              ? 'Upgrade your gameplay with an ad-free UI, AI Esports Coach, live match radar, and pro analytics.'
+              : 'Reklamsız arayüz, AI Espor Koçu, sınırsız canlı radar ve profesyonel analitikler ile oyun deneyimini zirveye taşı.'}
           </p>
         </div>
 
@@ -249,24 +407,26 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
               </div>
               <div>
                 <p className="text-sm font-black text-white flex items-center gap-2">
-                  <span>VIP ÜYELİK AKTİF:</span>
+                  <span>{isEn ? 'VIP MEMBERSHIP ACTIVE:' : 'VIP ÜYELİK AKTİF:'}</span>
                   <span className="text-yellow-400">{license.tier}</span>
                 </p>
                 <p className="text-xs text-slate-400">
-                  Cihaz Kimliği: <span className="font-mono text-slate-300">{hwid}</span> • Süre: <span className="text-emerald-400 font-semibold">{license.expiresAt || 'Sınırsız'}</span>
+                  {isEn ? 'Device ID:' : 'Cihaz Kimliği:'}{' '}
+                  <span className="font-mono text-slate-300">{hwid}</span> • {isEn ? 'Expires:' : 'Süre:'}{' '}
+                  <span className="text-emerald-400 font-semibold">{license.expiresAt || (isEn ? 'Lifetime' : 'Sınırsız')}</span>
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold">
-                Aktif ve Korunuyor
+                {isEn ? 'Active & Protected' : 'Aktif ve Korunuyor'}
               </span>
             </div>
           </div>
         )}
 
-        {/* 4 Pricing Cards (Haftalık, Aylık, Yıllık, Sınırsız) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 6 Balanced Pricing Cards (Aylık, Duo, 3 Aylık, 6 Aylık, Yıllık, Sınırsız) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {plans.map((p) => {
             const isFeatured = p.featured;
             const isSelected = selectedPlan === p.id;
@@ -316,13 +476,21 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
                     </p>
                   )}
 
-                  {/* CTA Button */}
-                  <button
+                  {/* CTA Link Button (popup-blocker proof) */}
+                  <a
+                    href={resolveCheckoutUrl(p.id, lang)}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleQuickActivate(p);
+                      setSelectedPlan(p.id);
+                      setStatusMsg({
+                        type: 'info',
+                        text: isEn
+                          ? `${p.name} (${p.price}) checkout opened. After payment, paste your BZK-... VIP key below.`
+                          : `${p.name} (${p.price}) Shopier sayfası açıldı. Ödeme sonrası iletilen BZK-... VIP kodunu aşağıdaki kutuya girin.`
+                      });
                     }}
-                    disabled={isProcessing}
                     className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs transition my-4 shadow-lg flex items-center justify-center gap-2 ${
                       isFeatured || isSelected
                         ? 'bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 text-black font-extrabold'
@@ -330,8 +498,8 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
                     }`}
                   >
                     <Crown className="w-3.5 h-3.5" />
-                    <span>Hemen Premium Ol</span>
-                  </button>
+                    <span>{isEn ? 'Go Premium Now' : 'Hemen Premium Ol'}</span>
+                  </a>
 
                   {/* Features List with Yellow Checkmarks */}
                   <div className="space-y-2.5 pt-2 border-t border-white/5">
@@ -345,8 +513,8 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
                 </div>
 
                 <div className="pt-4 mt-4 text-[10px] text-slate-400 flex items-center justify-between border-t border-white/5">
-                  <span className="hover:text-white transition">Tüm Avantajlar ↓</span>
-                  <span className="text-emerald-400 font-semibold">Anında Aktivasyon</span>
+                  <span className="hover:text-white transition">{isEn ? 'All Perks Included ↓' : 'Tüm Avantajlar ↓'}</span>
+                  <span className="text-emerald-400 font-semibold">{isEn ? 'Instant Activation' : 'Anında Aktivasyon'}</span>
                 </div>
               </div>
             );
@@ -360,9 +528,13 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
               <Key className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Zaten Bir VIP Lisans Anahtarınız Var mı?</h3>
+              <h3 className="text-sm font-bold text-white">
+                {isEn ? 'Already Have a VIP License Key?' : 'Zaten Bir VIP Lisans Anahtarınız Var mı?'}
+              </h3>
               <p className="text-xs text-slate-400">
-                Satın aldığınız veya yöneticinizden aldığınız anahtarı buraya girerek anında aktif edin.
+                {isEn
+                  ? 'Enter your purchased BZK-... license key below to activate VIP instantly.'
+                  : 'Satın aldığınız veya yöneticinizden aldığınız anahtarı buraya girerek anında aktif edin.'}
               </p>
             </div>
           </div>
@@ -382,7 +554,7 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
                 className="px-6 py-2.5 bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 text-black font-extrabold text-sm rounded-xl transition shadow-[0_0_15px_rgba(234,179,8,0.4)] flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Anahtarı Etkinleştir</span>
+                <span>{isEn ? 'Activate Key' : 'Anahtarı Etkinleştir'}</span>
               </button>
             </div>
             <input
@@ -390,7 +562,11 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
               required
               value={googleEmail}
               onChange={(e) => setGoogleEmail(e.target.value)}
-              placeholder="Google Hesabınız (Zorunlu — PC + Mobil eşleştirme, örn: adiniz@gmail.com)"
+              placeholder={
+                isEn
+                  ? 'Your Google Email (Required — PC + Mobile pairing, e.g. name@gmail.com)'
+                  : 'Google Hesabınız (Zorunlu — PC + Mobil eşleştirme, örn: adiniz@gmail.com)'
+              }
               className="w-full bg-black/60 border border-cyan-500/30 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition"
             />
           </form>
@@ -411,7 +587,9 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
 
           <div className="flex flex-wrap items-center justify-between text-xs text-slate-400 pt-2 border-t border-white/5">
             <span className="text-[11px] text-slate-400">
-              Aynı VIP kodunu kendi 2 cihazında (Aynı Wi-Fi veya Aynı Google Hesabı ile) kullanabilirsin.
+              {isEn
+                ? 'Use the same VIP key on up to 2 personal devices (Same Wi-Fi or Same Google Account).'
+                : 'Aynı VIP kodunu kendi 2 cihazında (Aynı Wi-Fi veya Aynı Google Hesabı ile) kullanabilirsin.'}
             </span>
             <span className="font-mono text-[10px] text-slate-400">HWID: {hwid}</span>
           </div>
@@ -425,20 +603,24 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
                 <Gift className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-white">Arkadaşını Getir — +7 Gün Ücretsiz VIP Kazan!</h3>
+                <h3 className="text-sm font-black text-white">
+                  {isEn ? 'Refer a Friend — Get +7 Days Free VIP!' : 'Arkadaşını Getir — +7 Gün Ücretsiz VIP Kazan!'}
+                </h3>
                 <p className="text-xs text-slate-400">
-                  Kendi davet kodunu arkadaşınla paylaş veya arkadaşının kodunu gir, anında <strong className="text-emerald-300">+7 Gün VIP</strong> aç!
+                  {isEn
+                    ? 'Share your invite code or redeem a friend’s code to unlock +7 Days VIP instantly.'
+                    : 'Kendi davet kodunu arkadaşınla paylaş veya arkadaşının kodunu gir, anında +7 Gün VIP aç!'}
                 </p>
               </div>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-black">
-              +7 GÜN VIP
+              {isEn ? '+7 DAYS VIP' : '+7 GÜN VIP'}
             </span>
           </div>
 
           <div className="p-3 rounded-xl bg-black/50 border border-white/10 flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs text-slate-300">
-              Senin Davet Kodun:{' '}
+              {isEn ? 'Your Invite Code:' : 'Senin Davet Kodun:'}{' '}
               <span className="font-mono font-black text-emerald-400 tracking-wider ml-1">{referral.myCode}</span>
             </div>
             <button
@@ -446,7 +628,9 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
               onClick={handleCopyReferral}
               className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition"
             >
-              {copiedRef ? 'Davet Mesajı Kopyalandı!' : 'Davet Kodunu Paylaş / Kopyala'}
+              {copiedRef
+                ? isEn ? 'Copied!' : 'Davet Mesajı Kopyalandı!'
+                : isEn ? 'Copy / Share Code' : 'Davet Kodunu Paylaş / Kopyala'}
             </button>
           </div>
 
@@ -455,7 +639,11 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
               type="text"
               value={friendCodeInput}
               onChange={(e) => setFriendCodeInput(e.target.value.toUpperCase())}
-              placeholder="Arkadaşının Davet Kodunu Gir (Örn: BZK-REF-A94K2P)..."
+              placeholder={
+                isEn
+                  ? 'Enter Friend Invite Code (e.g. BZK-REF-A94K2P)...'
+                  : 'Arkadaşının Davet Kodunu Gir (Örn: BZK-REF-A94K2P)...'
+              }
               disabled={Boolean(referral.usedCode)}
               className="flex-1 bg-black/60 border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono text-emerald-300 placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition disabled:opacity-50"
             />
@@ -464,7 +652,7 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
               disabled={Boolean(referral.usedCode)}
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-extrabold text-xs transition disabled:opacity-50 whitespace-nowrap"
             >
-              {referral.usedCode ? 'Ödül Alındı ✓' : '+7 Gün VIP Al'}
+              {referral.usedCode ? (isEn ? 'Claimed ✓' : 'Ödül Alındı ✓') : isEn ? 'Claim +7 Days VIP' : '+7 Gün VIP Al'}
             </button>
           </form>
 
@@ -481,72 +669,73 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen }) {
           )}
         </div>
 
-        {/* Accepted Payments Bar - 100% Türkiye Şartlarına Uygun */}
+        {/* Accepted Payments Bar — Localized for TR vs Global USD */}
         <div className="text-center space-y-2 pt-4">
           <div className="flex items-center justify-center gap-2 text-slate-400 text-xs">
             <Building2 className="w-4 h-4 text-emerald-400" />
             <span className="font-bold uppercase tracking-wider text-slate-300">
-              Kabul Edilen Güvenli Ödeme Yöntemleri (Türkiye)
+              {isEn ? 'Accepted Global Payment Methods (USD)' : 'Kabul Edilen Güvenli Ödeme Yöntemleri (Türkiye)'}
             </span>
           </div>
 
-          <div className="inline-flex flex-wrap items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-black/60 border border-white/10 shadow-lg">
-            {/* Papara */}
-            <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-black shadow-sm">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              Papara
-            </span>
-
-            {/* FAST / İban / Havale */}
-            <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">
-              <Wallet className="w-3.5 h-3.5 text-amber-400" />
-              7/24 FAST & Havale / EFT
-            </span>
-
-            {/* TROY */}
-            <span className="px-3 py-1 rounded-lg bg-red-600/20 text-red-300 border border-red-600/30 text-xs font-black">
-              🇹🇷 TROY
-            </span>
-
-            {/* Shopier */}
-            <span className="px-3 py-1 rounded-lg bg-purple-600/20 text-purple-300 border border-purple-500/30 text-xs font-extrabold">
-              Shopier Güvenli Ödeme
-            </span>
-
-            {/* İtemSatış */}
-            <span className="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-extrabold">
-              İtemSatış Güvencesi
-            </span>
-
-            {/* PayTR (Standby) */}
-            <span className="px-3 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-xs font-extrabold">
-              PayTR (Yakında)
-            </span>
-
-            {/* İninal */}
-            <span className="px-3 py-1 rounded-lg bg-blue-600/20 text-blue-300 border border-blue-500/30 text-xs font-bold">
-              İninal
-            </span>
-
-            {/* Tosla */}
-            <span className="px-3 py-1 rounded-lg bg-pink-600/20 text-pink-300 border border-pink-500/30 text-xs font-bold">
-              Tosla
-            </span>
-
-            {/* Paycell */}
-            <span className="px-3 py-1 rounded-lg bg-yellow-600/20 text-yellow-300 border border-yellow-500/30 text-xs font-bold">
-              Paycell
-            </span>
-
-            {/* Kredi / Banka Kartları */}
-            <span className="px-3 py-1 rounded-lg bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 text-xs font-bold">
-              Banka & Kredi Kartı
-            </span>
-          </div>
-
-          <p className="text-[11px] text-slate-400">
-            Tüm Türkiye bankaları (Ziraat, Garanti, İş Bankası, Yapı Kredi, Akbank vb.) ve oyuncu kartları desteklenmektedir.
-          </p>
+          {isEn ? (
+            <>
+              <div className="inline-flex flex-wrap items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-black/60 border border-white/10 shadow-lg">
+                <span className="px-3 py-1 rounded-lg bg-purple-600/20 text-purple-300 border border-purple-500/30 text-xs font-extrabold">
+                  Shopier Global Checkout
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 text-xs font-bold">
+                  Visa / Mastercard / Amex
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
+                  Instant BZK-... Key Delivery
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                International cards supported worldwide in USD. Instant activation across PC &amp; Mobile.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="inline-flex flex-wrap items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-black/60 border border-white/10 shadow-lg">
+                <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-black shadow-sm">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Papara
+                </span>
+                <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">
+                  <Wallet className="w-3.5 h-3.5 text-amber-400" />
+                  7/24 FAST &amp; Havale / EFT
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-red-600/20 text-red-300 border border-red-600/30 text-xs font-black">
+                  🇹🇷 TROY
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-purple-600/20 text-purple-300 border border-purple-500/30 text-xs font-extrabold">
+                  Shopier Güvenli Ödeme
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-extrabold">
+                  İtemSatış Güvencesi
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-xs font-extrabold">
+                  PayTR (Yakında)
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-blue-600/20 text-blue-300 border border-blue-500/30 text-xs font-bold">
+                  İninal
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-pink-600/20 text-pink-300 border border-pink-500/30 text-xs font-bold">
+                  Tosla
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-yellow-600/20 text-yellow-300 border border-yellow-500/30 text-xs font-bold">
+                  Paycell
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 text-xs font-bold">
+                  Banka &amp; Kredi Kartı
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Tüm Türkiye bankaları (Ziraat, Garanti, İş Bankası, Yapı Kredi, Akbank vb.) ve oyuncu kartları desteklenmektedir.
+              </p>
+            </>
+          )}
         </div>
       </div>
     </div>

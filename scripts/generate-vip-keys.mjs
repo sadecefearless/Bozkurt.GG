@@ -72,8 +72,10 @@ const outDir = path.join(rootDir, 'vip-stok-kodlari');
 fs.mkdirSync(outDir, { recursive: true });
 
 const plans = [
-  { file: 'haftalik-7gun.txt', tierChar: 'W', label: 'Haftalik VIP (7 Gun)' },
   { file: 'aylik-30gun.txt', tierChar: 'M', label: 'Aylik VIP (30 Gun)' },
+  { file: 'duo-2arkadas-30gun.txt', tierChar: 'D', label: 'Duo / 2 Arkadas VIP (30 Gun)' },
+  { file: '3aylik-90gun.txt', tierChar: 'Q', label: '3 Aylik Sezonluk VIP (90 Gun)' },
+  { file: '6aylik-180gun.txt', tierChar: 'S', label: '6 Aylik VIP (180 Gun)' },
   { file: 'yillik-365gun.txt', tierChar: 'Y', label: 'Yillik Pro (365 Gun)' },
   { file: 'sinirsiz-vip.txt', tierChar: 'V', label: 'VIP Sinirsiz (Omur Boyu)' }
 ];

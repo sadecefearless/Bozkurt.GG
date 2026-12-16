@@ -26,7 +26,37 @@ export const APP_CONFIG = {
   PLAYSTORE_URL: (import.meta.env.VITE_PLAYSTORE_URL || '').trim(),
   APPSTORE_URL: (import.meta.env.VITE_APPSTORE_URL || '').trim(),
   CHECKOUT_URL: (import.meta.env.VITE_CHECKOUT_URL || '').trim(),
-  SHOPIER_URL: (import.meta.env.VITE_SHOPIER_URL || '').trim(),
+  SHOPIER_URL: (import.meta.env.VITE_SHOPIER_URL || 'https://www.shopier.com/wingmangg').trim(),
+  SHOPIER_PLAN_URLS: {
+    monthly: (import.meta.env.VITE_SHOPIER_MONTHLY_URL || '').trim(),
+    duo: (import.meta.env.VITE_SHOPIER_DUO_URL || '').trim(),
+    quarterly: (import.meta.env.VITE_SHOPIER_QUARTERLY_URL || '').trim(),
+    semiannual: (import.meta.env.VITE_SHOPIER_SEMIANNUAL_URL || '').trim(),
+    annual: (import.meta.env.VITE_SHOPIER_ANNUAL_URL || '').trim(),
+    lifetime: (import.meta.env.VITE_SHOPIER_LIFETIME_URL || '').trim()
+  },
+  SHOPIER_USD_PLAN_URLS: {
+    monthly: (import.meta.env.VITE_SHOPIER_USD_MONTHLY_URL || '').trim(),
+    duo: (import.meta.env.VITE_SHOPIER_USD_DUO_URL || '').trim(),
+    quarterly: (import.meta.env.VITE_SHOPIER_USD_QUARTERLY_URL || '').trim(),
+    semiannual: (import.meta.env.VITE_SHOPIER_USD_SEMIANNUAL_URL || '').trim(),
+    annual: (import.meta.env.VITE_SHOPIER_USD_ANNUAL_URL || '').trim(),
+    lifetime: (import.meta.env.VITE_SHOPIER_USD_LIFETIME_URL || '').trim()
+  },
   ITEMSATS_URL: (import.meta.env.VITE_ITEMSATS_URL || '').trim(),
   PAYTR_ENABLED: false
 };
+
+export function resolveCheckoutUrl(planId = 'monthly', lang = 'tr') {
+  const key = String(planId || 'monthly').toLowerCase();
+  if (lang === 'en') {
+    const usdSpecific = APP_CONFIG.SHOPIER_USD_PLAN_URLS?.[key];
+    if (usdSpecific) return usdSpecific;
+  }
+  const specific = APP_CONFIG.SHOPIER_PLAN_URLS?.[key];
+  if (specific) return specific;
+  const base = APP_CONFIG.SHOPIER_URL || APP_CONFIG.ITEMSATS_URL || APP_CONFIG.CHECKOUT_URL;
+  if (!base) return '';
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}plan=${encodeURIComponent(key)}&currency=${lang === 'en' ? 'USD' : 'TRY'}`;
+}

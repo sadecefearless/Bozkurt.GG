@@ -671,6 +671,7 @@ export default function App() {
               <PremiumView
                 license={license}
                 onActivatePro={handleActivatePro}
+                lang={lang}
               />
             </Suspense>
           </ErrorBoundary>
@@ -865,6 +866,7 @@ export default function App() {
         <Suspense fallback={null}>
           <LicenseGate
             isModal={true}
+            lang={lang}
             trialExpiredNotice={trialExpiredNotice}
             onActivate={(lic) => {
               setTrialExpiredNotice(false);

@@ -168,6 +168,15 @@ export default async function handler(req, res) {
     } else if (tChar === 'Y') {
       keyTier = 'Yıllık Pro';
       keyDays = 365;
+    } else if (tChar === 'S') {
+      keyTier = '6 Aylık VIP';
+      keyDays = 180;
+    } else if (tChar === 'Q') {
+      keyTier = '3 Aylık Sezonluk VIP';
+      keyDays = 90;
+    } else if (tChar === 'D') {
+      keyTier = 'Duo / 2 Arkadaş VIP';
+      keyDays = 30;
     } else if (tChar === 'W') {
       keyTier = 'Haftalık VIP';
       keyDays = 7;
@@ -265,13 +274,14 @@ export default async function handler(req, res) {
       pairedVia = existingDevice.hwid === record.primaryHwid ? 'Kayıtlı Ana Cihaz' : 'Eşleştirilmiş Cihaz';
     } else {
       // New device attempting to use the same VIP key
-      const maxDevices = Math.max(1, parseInt(process.env.MAX_LICENSE_DEVICES || '2', 10) || 2);
+      const isDuoKey = cleanKey.startsWith('BZK-D');
+      const maxDevices = isDuoKey ? 2 : Math.max(1, parseInt(process.env.MAX_LICENSE_DEVICES || '2', 10) || 2);
 
-      // Layer 1: Different Google account is ALWAYS blocked, even on the same Wi-Fi (stops friends on same network)
+      // Layer 1: Solo keys ALWAYS block different Google accounts (even on same Wi-Fi); Duo (BZK-D...) allows 2 independent friends
       const differentGoogle = Boolean(
         cleanEmail && record.primaryGoogleEmail && cleanEmail !== record.primaryGoogleEmail
       );
-      if (differentGoogle) {
+      if (!isDuoKey && differentGoogle) {
         return res.status(200).json({
           valid: false,
           code: 'DIFFERENT_ACCOUNT',
@@ -289,13 +299,13 @@ export default async function handler(req, res) {
         });
       }
 
-      // Layer 3: Must match Same Wi-Fi IP OR Same Google Account
+      // Layer 3: Must match Same Wi-Fi IP OR Same Google Account (bypassed for 2nd friend on Duo package)
       const sameIp = Boolean(clientIp && record.primaryIp && clientIp === record.primaryIp);
       const sameGoogle = Boolean(
         cleanEmail && record.primaryGoogleEmail && cleanEmail === record.primaryGoogleEmail
       );
 
-      if (!sameIp && !sameGoogle) {
+      if (!isDuoKey && !sameIp && !sameGoogle) {
         return res.status(200).json({
           valid: false,
           code: 'PAIRING_REQUIRED',
@@ -304,8 +314,9 @@ export default async function handler(req, res) {
         });
       }
 
-      pairedVia =
-        sameIp && sameGoogle
+      pairedVia = isDuoKey
+        ? 'Duo (2. Arkadaş Cihazı)'
+        : sameIp && sameGoogle
           ? 'Aynı Wi-Fi + Aynı Google Hesabı'
           : sameIp
             ? 'Aynı İnternet (Wi-Fi)'
