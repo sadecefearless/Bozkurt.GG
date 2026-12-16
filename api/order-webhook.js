@@ -237,7 +237,7 @@ async function savePoolKeys(tierId, list) {
   }
 }
 
-async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTest = false }) {
+async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTest = false, includeDetails = false }) {
   const discordUrl = (process.env.ADMIN_DISCORD_WEBHOOK || '').trim();
   const discordUserId = (process.env.ADMIN_DISCORD_USER_ID || '').replace(/[<@!>\s]/g, '');
   const tgToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
@@ -277,7 +277,7 @@ async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTe
             }
           ]
         })
-      })
+      }).then(async (r) => ({ channel: 'discord', ok: r.ok, status: r.status, detail: r.ok ? 'sent' : await r.text() }))
     );
   }
 
@@ -287,7 +287,7 @@ async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTe
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_id: tgChatId, text: textMsg })
-      })
+      }).then(async (r) => ({ channel: 'telegram', ok: r.ok, status: r.status, detail: r.ok ? 'sent' : await r.text() }))
     );
   }
 
@@ -302,14 +302,13 @@ async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTe
           subject: isTest ? '✅ WINGMAN.GG Stok Bildirim Testi' : `⚠️ ${tierCfg.label} Stok Yenilendi (${countBefore} → ${countAfter})`,
           html: `<p style="font-family:Segoe UI,sans-serif;font-size:15px;">${textMsg}</p>`
         })
-      })
+      }).then(async (r) => ({ channel: 'email', ok: r.ok, status: r.status, detail: r.ok ? 'sent' : await r.text() }))
     );
   }
 
-  if (jobs.length > 0) {
-    await Promise.allSettled(jobs);
-  }
-  return jobs.length;
+  const settled = jobs.length > 0 ? await Promise.allSettled(jobs) : [];
+  const results = settled.map((s) => (s.status === 'fulfilled' ? s.value : { ok: false, detail: String(s.reason) }));
+  return includeDetails ? results : results.filter((r) => r.ok).length;
 }
 
 async function ensureAndReplenishTier(
@@ -355,13 +354,15 @@ async function handleStockPool(req, res) {
   }
 
   if (req.query?.testAlert === '1') {
-    const sentTo = await sendLowStockAlert({ tierCfg: STOCK_POOL_TIERS[1], isTest: true });
+    const results = await sendLowStockAlert({ tierCfg: STOCK_POOL_TIERS[1], isTest: true, includeDetails: true });
+    const okCount = results.filter((r) => r.ok).length;
     return res.status(200).json({
       ok: true,
       tested: true,
-      channelsTriggered: sentTo,
-      message: sentTo > 0
-        ? `${sentTo} bildirim kanalına test mesajı gönderildi!`
+      channelsTriggered: okCount,
+      results,
+      message: results.length > 0
+        ? `${okCount}/${results.length} bildirim kanalına test mesajı gönderildi!`
         : 'Vercel env içinde ADMIN_DISCORD_WEBHOOK, TELEGRAM_BOT_TOKEN+TELEGRAM_CHAT_ID veya ADMIN_NOTIFY_EMAIL henüz tanımlı değil.'
     });
   }
