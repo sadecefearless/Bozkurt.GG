@@ -237,6 +237,95 @@ async function savePoolKeys(tierId, list) {
   }
 }
 
+async function sendTelegramWithAutoDiscovery(tgToken, configuredChatId, textMsg) {
+  const sendTo = async (chatId) => {
+    const r = await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: textMsg })
+    });
+    return { ok: r.ok, status: r.status, detail: r.ok ? 'sent' : await r.text() };
+  };
+
+  // Try configured chat ID first (cleaned of stray whitespace/quotes)
+  const cleanConfigured = String(configuredChatId || '').replace(/["'\s]/g, '');
+  if (cleanConfigured) {
+    const firstTry = await sendTo(cleanConfigured);
+    if (firstTry.ok) return { channel: 'telegram', ...firstTry };
+  }
+
+  // Fallback 1: check cached discovered chat_id in Redis
+  const { url: redisUrl, token: redisToken } = getRedisConfig();
+  if (redisUrl && redisToken) {
+    try {
+      const cacheRes = await fetch(`${redisUrl}/get/${encodeURIComponent('wingman:tg:chat_id')}`, {
+        headers: { Authorization: `Bearer ${redisToken}` }
+      });
+      if (cacheRes.ok) {
+        const cacheJson = await cacheRes.json();
+        const cachedId = String(cacheJson?.result || '').trim();
+        if (cachedId && cachedId !== cleanConfigured) {
+          const cachedTry = await sendTo(cachedId);
+          if (cachedTry.ok) return { channel: 'telegram', ...cachedTry, autoDiscoveredChatId: cachedId };
+        }
+      }
+    } catch (_) {}
+  }
+
+  // Fallback 2: call Telegram getUpdates to find whoever recently pressed /start on this bot
+  let updatesFound = 0;
+  try {
+    const updRes = await fetch(`https://api.telegram.org/bot${tgToken}/getUpdates?limit=20`);
+    if (updRes.ok) {
+      const updJson = await updRes.json();
+      const updates = Array.isArray(updJson?.result) ? updJson.result : [];
+      updatesFound = updates.length;
+      const candidateChats = updates
+        .map((u) => u?.message?.chat?.id ?? u?.edited_message?.chat?.id ?? u?.my_chat_member?.chat?.id)
+        .filter((id) => id !== undefined && id !== null)
+        .reverse();
+
+      for (const cid of candidateChats) {
+        const retry = await sendTo(String(cid));
+        if (retry.ok) {
+          if (redisUrl && redisToken) {
+            try {
+              await fetch(`${redisUrl}/set/${encodeURIComponent('wingman:tg:chat_id')}`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${redisToken}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify(String(cid))
+              });
+            } catch (_) {}
+          }
+          return { channel: 'telegram', ...retry, autoDiscoveredChatId: String(cid) };
+        }
+      }
+    }
+  } catch (_) {}
+
+  // Still failing: fetch getMe to identify which @bot_username this token belongs to
+  let botUsername = null;
+  try {
+    const meRes = await fetch(`https://api.telegram.org/bot${tgToken}/getMe`);
+    if (meRes.ok) {
+      const meJson = await meRes.json();
+      botUsername = meJson?.result?.username ? `@${meJson.result.username}` : null;
+    }
+  } catch (_) {}
+
+  return {
+    channel: 'telegram',
+    ok: false,
+    status: 400,
+    botUsername,
+    updatesFound,
+    configuredChatIdLen: cleanConfigured.length,
+    detail: botUsername
+      ? `${botUsername} botuna henüz /start atılmamış veya TELEGRAM_CHAT_ID hatalı. Telegram'da ${botUsername} botunu açıp /start yaz.`
+      : 'TELEGRAM_BOT_TOKEN geçersiz görünüyor (@BotFather tokenını kontrol et).'
+  };
+}
+
 async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTest = false, includeDetails = false }) {
   const discordUrl = (process.env.ADMIN_DISCORD_WEBHOOK || '').trim();
   const discordUserId = (process.env.ADMIN_DISCORD_USER_ID || '').replace(/[<@!>\s]/g, '');
@@ -281,14 +370,8 @@ async function sendLowStockAlert({ tierCfg, countBefore, countAfter, added, isTe
     );
   }
 
-  if (tgToken && tgChatId) {
-    jobs.push(
-      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: tgChatId, text: textMsg })
-      }).then(async (r) => ({ channel: 'telegram', ok: r.ok, status: r.status, detail: r.ok ? 'sent' : await r.text() }))
-    );
+  if (tgToken) {
+    jobs.push(sendTelegramWithAutoDiscovery(tgToken, tgChatId, textMsg));
   }
 
   if (resendKey && adminEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail)) {
