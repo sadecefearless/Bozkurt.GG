@@ -41,6 +41,16 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang
   const [friendCodeInput, setFriendCodeInput] = useState('');
   const [refMsg, setRefMsg] = useState(null);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [showComparison, setShowComparison] = useState(false);
+  const comparisonRef = React.useRef(null);
+
+  const handleOpenComparison = (e) => {
+    e?.stopPropagation?.();
+    setShowComparison(true);
+    setTimeout(() => {
+      comparisonRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
 
   const handleCopyReferral = () => {
     const shareText = isEn
@@ -513,12 +523,169 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang
                 </div>
 
                 <div className="pt-4 mt-4 text-[10px] text-slate-400 flex items-center justify-between border-t border-white/5">
-                  <span className="hover:text-white transition">{isEn ? 'All Perks Included ↓' : 'Tüm Avantajlar ↓'}</span>
+                  <button
+                    type="button"
+                    onClick={handleOpenComparison}
+                    className="hover:text-yellow-400 text-slate-300 font-bold transition cursor-pointer"
+                  >
+                    {isEn ? 'Compare All Perks ↓' : 'Tüm Avantajlar ↓'}
+                  </button>
                   <span className="text-emerald-400 font-semibold">{isEn ? 'Instant Activation' : 'Anında Aktivasyon'}</span>
                 </div>
               </div>
             );
           })}
+        </div>
+
+        {/* Interactive Side-by-Side Plan Comparison Matrix */}
+        <div ref={comparisonRef} className="space-y-3">
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowComparison((v) => !v)}
+              className="px-5 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/15 text-xs font-black text-white flex items-center gap-2 transition cursor-pointer"
+            >
+              <span>
+                {showComparison
+                  ? isEn
+                    ? 'Hide Full Plan Comparison ▲'
+                    : 'Karşılaştırma Tablosunu Gizle ▲'
+                  : isEn
+                  ? '📊 Compare All Plans & Perks Side by Side ▼'
+                  : '📊 Tüm Üyelikleri Yan Yana Karşılaştır (Ne Var / Ne Yok) ▼'}
+              </span>
+            </button>
+          </div>
+
+          {showComparison && (() => {
+            const cols = isEn
+              ? [
+                  { id: 'free', label: 'Free', sub: '$0' },
+                  { id: 'monthly', label: 'Monthly', sub: '$4.99' },
+                  { id: 'duo', label: 'Duo (2x)', sub: '$7.99' },
+                  { id: 'quarterly', label: '3 Months', sub: '$11.99' },
+                  { id: 'semiannual', label: '6 Months', sub: '$17.99' },
+                  { id: 'annual', label: 'Annual', sub: '$24.99', highlight: true },
+                  { id: 'lifetime', label: 'Lifetime', sub: '$49.99' }
+                ]
+              : [
+                  { id: 'free', label: 'Ücretsiz', sub: '₺0' },
+                  { id: 'monthly', label: 'Aylık', sub: '₺70' },
+                  { id: 'duo', label: 'Duo (2 Kişi)', sub: '₺110' },
+                  { id: 'quarterly', label: '3 Aylık', sub: '₺170' },
+                  { id: 'semiannual', label: '6 Aylık', sub: '₺210' },
+                  { id: 'annual', label: 'Yıllık', sub: '₺290', highlight: true },
+                  { id: 'lifetime', label: 'Sınırsız', sub: '₺490' }
+                ];
+
+            const rows = isEn
+              ? [
+                  { feature: 'Valorant 100+ Matches & LoL Live Tracker', values: [true, true, true, true, true, true, true] },
+                  { feature: '100% Ad-Free Experience (No Ads)', values: [false, true, true, true, true, true, true] },
+                  { feature: 'Pro Lineup Vault & Crosshair Studio', values: [false, true, true, true, true, true, true] },
+                  { feature: 'AI Esports Coach & AI Match Analysis', values: [false, true, true, true, true, 'Unlimited', 'Unlimited'] },
+                  { feature: 'Alt+B In-Game Overlay & Live Map Radar', values: [false, true, true, true, true, true, true] },
+                  { feature: 'Personal Multi-Device Lock (2 Devices)', values: [false, true, true, true, true, true, true] },
+                  { feature: 'Share With a Friend (2 Separate Accounts/IPs)', values: [false, false, '2 Friends ✓', false, false, false, false] },
+                  { feature: 'Custom Profile Borders & VIP Gold Badge', values: [false, 'Basic VIP', 'Basic VIP', '✓ Frames', '✓ Frames', '👑 Crown', '👑 Crown'] },
+                  { feature: 'Exclusive VIP Discord Role & Perks', values: [false, false, false, false, true, 'VIP+', 'VIP+'] },
+                  { feature: 'Early Access to New Games (CS2, Apex, Fortnite)', values: [false, false, false, false, true, true, true] },
+                  { feature: 'Lifetime Updates & Direct Dev Support', values: [false, false, false, false, false, 'Priority', '👑 Forever'] }
+                ]
+              : [
+                  { feature: 'Valorant 100+ Maç & LoL Canlı İstatistik', values: [true, true, true, true, true, true, true] },
+                  { feature: 'Tamamen Reklamsız Deneyim (No Ads)', values: [false, true, true, true, true, true, true] },
+                  { feature: 'Pro Lineup Arşivi & Crosshair Stüdyosu', values: [false, true, true, true, true, true, true] },
+                  { feature: 'AI Sesli Espor Koçu & AI Maç Analizi', values: [false, true, true, true, true, 'Sınırsız', 'Sınırsız'] },
+                  { feature: 'Alt+B Oyun İçi Overlay & Canlı Harita Radarı', values: [false, true, true, true, true, true, true] },
+                  { feature: 'Kişisel Cihaz Koruma (Aynı Wi-Fi/Google 2 Cihaz)', values: [false, true, true, true, true, true, true] },
+                  { feature: 'Arkadaşla Ortak Kullanım (2 Ayrı Hesap & Ayrı PC)', values: [false, false, '2 Arkadaş ✓', false, false, false, false] },
+                  { feature: 'Özel Profil Çerçeveleri & VIP Altın Rozet', values: [false, 'Standart', 'Standart', '✓ Çerçeve', '✓ Çerçeve', '👑 Altın Taç', '👑 Altın Taç'] },
+                  { feature: 'Özel VIP Discord Rolü & Topluluk Ayrıcalığı', values: [false, false, false, false, true, 'VIP+', 'VIP+'] },
+                  { feature: 'Yeni Oyunlara (CS2, Apex, Fortnite) Erken Erişim', values: [false, false, false, false, true, true, true] },
+                  { feature: 'Ömür Boyu Güncelleme & Geliştirici Desteği', values: [false, false, false, false, false, 'Öncelikli', '👑 Ömür Boyu'] }
+                ];
+
+            const renderCell = (val, highlight) => {
+              if (val === true) {
+                return <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 font-black">✓</span>;
+              }
+              if (val === false) {
+                return <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/[0.04] text-slate-600 font-bold">✕</span>;
+              }
+              return (
+                <span className={`px-2 py-0.5 rounded-md text-[10px] font-black whitespace-nowrap ${
+                  highlight ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30' : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
+                }`}>
+                  {val}
+                </span>
+              );
+            };
+
+            return (
+              <div className="rounded-2xl bg-[#0b101b] border border-white/15 overflow-hidden shadow-2xl animate-fade-in">
+                <div className="px-5 py-3.5 bg-[#080c14] border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black text-white uppercase tracking-wider">
+                      {isEn ? 'VIP Plans Feature Comparison' : 'Üyelik Paketleri Detaylı Karşılaştırma Tablosu'}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      {isEn
+                        ? 'See exact features included in each tier before purchasing.'
+                        : 'Hangi pakette hangi özelliklerin açık olduğunu tek bakışta karşılaştırın.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowComparison(false)}
+                    className="px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-300"
+                  >
+                    {isEn ? 'Close ▲' : 'Kapat ▲'}
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-black/40">
+                        <th className="py-3 px-4 font-extrabold text-slate-300 min-w-[230px]">
+                          {isEn ? 'Feature / Perk' : 'Özellik / Avantaj'}
+                        </th>
+                        {cols.map((c) => (
+                          <th
+                            key={c.id}
+                            className={`py-3 px-3 text-center whitespace-nowrap ${
+                              c.highlight ? 'bg-yellow-500/10 text-yellow-300 border-x border-yellow-500/20' : 'text-white'
+                            }`}
+                          >
+                            <div className="font-black text-xs">{c.label}</div>
+                            <div className="text-[10px] text-slate-400 font-semibold">{c.sub}</div>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {rows.map((r, rIdx) => (
+                        <tr key={rIdx} className="hover:bg-white/[0.03] transition">
+                          <td className="py-3 px-4 font-semibold text-slate-200">{r.feature}</td>
+                          {r.values.map((val, cIdx) => (
+                            <td
+                              key={cIdx}
+                              className={`py-3 px-3 text-center ${
+                                cols[cIdx].highlight ? 'bg-yellow-500/[0.04] border-x border-yellow-500/10' : ''
+                              }`}
+                            >
+                              {renderCell(val, cols[cIdx].highlight)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* License Code Direct Activation Box */}
