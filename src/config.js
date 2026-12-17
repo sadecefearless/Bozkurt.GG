@@ -47,7 +47,7 @@ export const APP_CONFIG = {
   PAYTR_ENABLED: false
 };
 
-export function resolveCheckoutUrl(planId = 'monthly', lang = 'tr') {
+export function resolveCheckoutUrl(planId = 'monthly', lang = 'tr', email = '', hwid = '') {
   const key = String(planId || 'monthly').toLowerCase();
   if (lang === 'en') {
     const usdSpecific = APP_CONFIG.SHOPIER_USD_PLAN_URLS?.[key];
@@ -55,8 +55,18 @@ export function resolveCheckoutUrl(planId = 'monthly', lang = 'tr') {
   }
   const specific = APP_CONFIG.SHOPIER_PLAN_URLS?.[key];
   if (specific) return specific;
-  const base = APP_CONFIG.SHOPIER_URL || APP_CONFIG.ITEMSATS_URL || APP_CONFIG.CHECKOUT_URL;
-  if (!base) return '';
-  const sep = base.includes('?') ? '&' : '?';
-  return `${base}${sep}plan=${encodeURIComponent(key)}&currency=${lang === 'en' ? 'USD' : 'TRY'}`;
+  const backend = (APP_CONFIG.BACKEND_URL || 'https://wingman-gg.vercel.app').replace(/\/+$/, '');
+  const params = new URLSearchParams({
+    plan: key,
+    lang: lang === 'en' ? 'en' : 'tr'
+  });
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (cleanEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    params.set('email', cleanEmail);
+  }
+  const cleanHwid = String(hwid || '').trim().slice(0, 64);
+  if (cleanHwid) {
+    params.set('hwid', cleanHwid);
+  }
+  return `${backend}/api/shopier-checkout?${params.toString()}`;
 }

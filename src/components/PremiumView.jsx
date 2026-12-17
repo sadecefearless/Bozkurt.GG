@@ -16,10 +16,17 @@ import {
   Crosshair,
   Radar,
   Building2,
-  Wallet
+  Wallet,
+  X,
+  Globe,
+  Info,
+  PackageCheck,
+  RefreshCw,
+  Copy
 } from 'lucide-react';
 import {
   validateLicenseOnline,
+  syncVipOrdersOnline,
   saveLicense,
   getOrCreateHWID,
   getSavedGoogleEmail,
@@ -42,7 +49,82 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang
   const [refMsg, setRefMsg] = useState(null);
   const [copiedRef, setCopiedRef] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
+  const [checkoutPlan, setCheckoutPlan] = useState(null);
+  const [checkoutMethod, setCheckoutMethod] = useState('shopier');
+  const [paytrIframeUrl, setPaytrIframeUrl] = useState('');
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const [myOrders, setMyOrders] = useState([]);
+  const [isSyncingOrders, setIsSyncingOrders] = useState(false);
+  const [awaitingPaymentSync, setAwaitingPaymentSync] = useState(false);
+  const [copiedOrderKey, setCopiedOrderKey] = useState('');
   const comparisonRef = React.useRef(null);
+
+  const runOrderSync = React.useCallback(async (emailOverride = googleEmail, silent = false) => {
+    if (!silent) setIsSyncingOrders(true);
+    try {
+      const res = await syncVipOrdersOnline(emailOverride);
+      if (res.orders) setMyOrders(res.orders);
+      if (res.activeLicense?.valid) {
+        setAwaitingPaymentSync(false);
+        setKeyInput(res.activeLicense.key || '');
+        if (!license?.isPro || license?.key !== res.activeLicense.key) {
+          onActivatePro(res.activeLicense);
+        }
+        if (!silent) {
+          setStatusMsg({
+            type: 'success',
+            text: isEn
+              ? `Found & activated your ${res.activeLicense.tier} automatically!`
+              : `${res.activeLicense.tier} siparişiniz bulundu ve otomatik olarak aktif edildi!`
+          });
+        }
+        return true;
+      } else if (!silent) {
+        setStatusMsg({
+          type: 'info',
+          text: isEn
+            ? 'No new active VIP orders found for this device/email yet.'
+            : 'Bu cihaz veya e-posta adına henüz yeni aktif sipariş bulunamadı.'
+        });
+      }
+    } finally {
+      if (!silent) setIsSyncingOrders(false);
+    }
+    return false;
+  }, [googleEmail, isEn, license?.isPro, license?.key, onActivatePro]);
+
+  React.useEffect(() => {
+    runOrderSync(googleEmail, true);
+  }, []);
+
+  React.useEffect(() => {
+    if (!awaitingPaymentSync) return;
+    let attempts = 0;
+    const timer = setInterval(async () => {
+      attempts += 1;
+      const found = await runOrderSync(googleEmail, true);
+      if (found || attempts >= 45) {
+        setAwaitingPaymentSync(false);
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [awaitingPaymentSync, googleEmail, runOrderSync]);
+
+  React.useEffect(() => {
+    try {
+      const k = new URLSearchParams(window.location.search).get('key');
+      if (k && k.trim()) {
+        setKeyInput(k.trim());
+        setStatusMsg({
+          type: 'success',
+          text: isEn
+            ? 'Payment completed! Your VIP key was pre-filled below. Enter your Google email and click Activate.'
+            : 'Ödemeniz tamamlandı! VIP lisans kodunuz aşağıdaki kutuya otomatik eklendi. Google e-postanızı girip Aktif Et butonuna basın.'
+        });
+      }
+    } catch (_) {}
+  }, [isEn]);
 
   const handleOpenComparison = (e) => {
     e?.stopPropagation?.();
@@ -346,20 +428,82 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang
     }
   };
 
-  const handleQuickActivate = (plan) => {
+  const handleOpenCheckoutModal = (plan) => {
     setSelectedPlan(plan.id);
-    const targetUrl = resolveCheckoutUrl(plan.id);
-    if (targetUrl) {
+    setCheckoutPlan(plan);
+    setCheckoutMethod('shopier');
+    setPaytrIframeUrl('');
+    setCheckoutError('');
+  };
+
+  const handleCompleteCheckout = async () => {
+    if (!checkoutPlan) return;
+    setCheckoutError('');
+
+    if (checkoutMethod === 'shopier') {
+      const targetUrl = resolveCheckoutUrl(checkoutPlan.id, lang, googleEmail, hwid);
       window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      setAwaitingPaymentSync(true);
       setStatusMsg({
         type: 'info',
-        text: `${plan.name} (${plan.price}) Shopier sayfası açıldı. Ödeme sonrası iletilen BZK-... VIP kodunu aşağıdaki kutuya girin.`
+        text: isEn
+          ? `${checkoutPlan.name} (${checkoutPlan.price}) card checkout opened. VIP will activate automatically once payment finishes!`
+          : `${checkoutPlan.name} (${checkoutPlan.price}) ödeme adımı açıldı. Ödemeyi bitirdiğinizde kod girmenize gerek kalmadan VIP otomatik aktifleşecek!`
       });
-    } else {
-      setStatusMsg({
-        type: 'info',
-        text: `${plan.name} (${plan.price}) seçildi. Shopier veya İtemSatış üzerinden aldığınız BZK-... VIP kodunu aşağıdaki lisans kutusuna girerek aktif edin.`
-      });
+      setCheckoutPlan(null);
+      return;
+    }
+
+    if (checkoutMethod === 'paytr_card' || checkoutMethod === 'paytr_eft') {
+      const emailToUse = (googleEmail || '').trim().toLowerCase();
+      if (!emailToUse || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailToUse)) {
+        setCheckoutError(
+          isEn
+            ? 'Please enter a valid Google email above for PayTR checkout.'
+            : 'PayTR ile devam etmek için lütfen yukarıdaki e-posta kutusuna geçerli e-postanızı yazın.'
+        );
+        return;
+      }
+      setCheckoutBusy(true);
+      try {
+        const resp = await fetch(`${APP_CONFIG.BACKEND_URL}/api/paytr-token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ planId: checkoutPlan.id, email: emailToUse })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (data?.ok && data?.iframeUrl) {
+          setPaytrIframeUrl(data.iframeUrl);
+        } else {
+          setCheckoutError(
+            data?.message ||
+              data?.error ||
+              (isEn
+                ? 'PayTR is currently on standby. Please use Shopier Card Checkout above.'
+                : 'PayTR şu an hazırlık aşamasında. Üstteki Shopier Kart seçeneğiyle anında ödeme yapabilirsiniz.')
+          );
+        }
+      } catch {
+        setCheckoutError(
+          isEn ? 'Could not connect to payment server.' : 'Ödeme sunucusuna bağlanılamadı.'
+        );
+      } finally {
+        setCheckoutBusy(false);
+      }
+      return;
+    }
+
+    if (checkoutMethod === 'itemsatis') {
+      if (APP_CONFIG.ITEMSATS_URL) {
+        window.open(APP_CONFIG.ITEMSATS_URL, '_blank', 'noopener,noreferrer');
+        setCheckoutPlan(null);
+      } else {
+        setCheckoutError(
+          isEn
+            ? 'ItemSatis link is not set yet. Please use Shopier Card Checkout above.'
+            : 'İtemSatış mağaza linki henüz bağlanmadı. Üstteki Shopier Kart seçeneği ile anında alabilirsiniz.'
+        );
+      }
     }
   };
 
@@ -486,22 +630,14 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang
                     </p>
                   )}
 
-                  {/* CTA Link Button (popup-blocker proof) */}
-                  <a
-                    href={resolveCheckoutUrl(p.id, lang)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  {/* CTA Button — Opens Direct Checkout Step Modal */}
+                  <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedPlan(p.id);
-                      setStatusMsg({
-                        type: 'info',
-                        text: isEn
-                          ? `${p.name} (${p.price}) checkout opened. After payment, paste your BZK-... VIP key below.`
-                          : `${p.name} (${p.price}) Shopier sayfası açıldı. Ödeme sonrası iletilen BZK-... VIP kodunu aşağıdaki kutuya girin.`
-                      });
+                      handleOpenCheckoutModal(p);
                     }}
-                    className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs transition my-4 shadow-lg flex items-center justify-center gap-2 ${
+                    className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs transition my-4 shadow-lg flex items-center justify-center gap-2 cursor-pointer ${
                       isFeatured || isSelected
                         ? 'bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 text-black font-extrabold'
                         : 'bg-white hover:bg-slate-200 text-black'
@@ -509,7 +645,7 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang
                   >
                     <Crown className="w-3.5 h-3.5" />
                     <span>{isEn ? 'Go Premium Now' : 'Hemen Premium Ol'}</span>
-                  </a>
+                  </button>
 
                   {/* Features List with Yellow Checkmarks */}
                   <div className="space-y-2.5 pt-2 border-t border-white/5">
@@ -764,6 +900,117 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang
           </div>
         </div>
 
+        {/* Siparişlerim & Otomatik VIP Kurtarma (Hesap.com.tr + Tracker.gg tarzı) */}
+        <div className="max-w-2xl mx-auto p-6 rounded-2xl bg-[#0d121c] border border-blue-500/25 shadow-2xl space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
+                <PackageCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-white flex items-center gap-2">
+                  <span>{isEn ? 'My VIP Orders & Auto-Recovery' : 'Siparişlerim & Otomatik VIP Kurtarma'}</span>
+                  {awaitingPaymentSync && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
+                      {isEn ? 'Waiting for payment...' : 'Ödeme bekleniyor...'}
+                    </span>
+                  )}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {isEn
+                    ? 'Closed the tab or lost your key? Enter your email to sync & restore VIP instantly.'
+                    : 'Ödemeden sonra sayfayı kapatsan veya kodunu unutsan bile siparişin burada güvenle saklanır.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={isSyncingOrders}
+              onClick={() => runOrderSync(googleEmail, false)}
+              className="px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/35 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingOrders ? 'animate-spin' : ''}`} />
+              <span>{isEn ? 'Sync My Orders' : 'Siparişlerimi Bul / Senkronize Et'}</span>
+            </button>
+          </div>
+
+          {myOrders.length > 0 ? (
+            <div className="space-y-2">
+              {myOrders.map((ord) => {
+                const isExpired = ord.expiresAt && Number(ord.expiresAt) < Date.now();
+                return (
+                  <div
+                    key={ord.orderId || ord.key}
+                    className="p-3.5 rounded-xl bg-black/50 border border-white/10 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                        <span>{ord.tierLabel}</span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            isExpired
+                              ? 'bg-slate-700/40 text-slate-400'
+                              : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                          }`}
+                        >
+                          {isExpired ? (isEn ? 'Expired' : 'Süresi Doldu') : isEn ? 'Delivered ✓' : 'Teslim Edildi ✓'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 font-mono">
+                        #{ord.orderId} • {new Date(ord.createdAt || Date.now()).toLocaleDateString(isEn ? 'en-US' : 'tr-TR')}
+                        {ord.priceText ? ` • ${ord.priceText}` : ''}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 font-mono text-xs font-bold text-amber-300">
+                        {ord.key}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(ord.key);
+                          setCopiedOrderKey(ord.key);
+                          setTimeout(() => setCopiedOrderKey(''), 1800);
+                        }}
+                        className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 transition cursor-pointer"
+                        title={isEn ? 'Copy Key' : 'Kodu Kopyala'}
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      {!isExpired && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setKeyInput(ord.key);
+                            if (ord.email && !googleEmail) setGoogleEmail(ord.email);
+                            const res = await validateLicenseOnline(ord.key, ord.email || googleEmail || `${hwid.toLowerCase()}@wingman.gg`);
+                            if (res.valid) {
+                              saveLicense(res);
+                              onActivatePro(res);
+                            }
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-extrabold transition cursor-pointer"
+                        >
+                          {copiedOrderKey === ord.key
+                            ? isEn ? 'Copied!' : 'Kopyalandı'
+                            : isEn ? 'Activate' : 'Aktif Et'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-black/40 border border-white/5 text-[11px] text-slate-400">
+              {isEn
+                ? 'Purchased VIP orders linked to your Google email or device appear here automatically.'
+                : 'Google e-postanız veya bu cihazla yapılan tüm VIP alışverişleri burada listelenir. Başka bilgisayara geçtiğinizde yukarıya aynı e-postayı yazıp "Siparişlerimi Bul" demeniz yeterli.'}
+            </div>
+          )}
+        </div>
+
         {/* Refer-a-Friend (+7 Days Free VIP) Card */}
         <div className="max-w-2xl mx-auto p-6 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-[#0d121c] to-cyan-500/10 border border-emerald-500/25 shadow-2xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -907,6 +1154,234 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang
           )}
         </div>
       </div>
+
+      {/* Direct Payment Step Modal (hesap.com.tr-style fast checkout step) */}
+      {checkoutPlan && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => setCheckoutPlan(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#111520] border border-white/10 shadow-[0_25px_70px_rgba(0,0,0,0.8)] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400">
+                  <Crown className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-white leading-tight">
+                    {checkoutPlan.name}
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {isEn ? 'Complete payment to receive your VIP key.' : 'Ödeme adımını seçerek hemen devam edebilirsiniz.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckoutPlan(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {paytrIframeUrl ? (
+              <div className="px-5 pb-5 space-y-3">
+                <iframe
+                  src={paytrIframeUrl}
+                  title="PayTR Güvenli Ödeme"
+                  className="w-full h-[460px] rounded-xl border border-white/10 bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPaytrIframeUrl('')}
+                  className="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-300"
+                >
+                  {isEn ? '← Choose Another Method' : '← Başka Ödeme Yöntemi Seç'}
+                </button>
+              </div>
+            ) : (
+              <div className="px-5 pb-5 space-y-4">
+                {/* Auto Order Info Strip */}
+                <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/35 text-rose-300 text-xs font-semibold">
+                  <Info className="w-4 h-4 flex-shrink-0 text-rose-400" />
+                  <span>
+                    {isEn
+                      ? 'Your VIP license key is generated automatically once payment completes.'
+                      : 'Ödeme tamamlandığında VIP lisans kodunuz otomatik oluşacaktır.'}
+                  </span>
+                </div>
+
+                {/* Price Box */}
+                <div className="flex items-center justify-between px-4 py-3.5 rounded-xl bg-[#0a0d14] border border-white/10">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-lg bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-rose-400">
+                      <Wallet className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-400 font-medium">
+                        {isEn ? 'Amount Due:' : 'Ödenecek Tutar:'}
+                      </div>
+                      <div className="text-xl font-black text-rose-400 leading-tight">
+                        {checkoutPlan.price}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-[11px] px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 font-semibold border border-white/10">
+                    {checkoutPlan.label}
+                  </span>
+                </div>
+
+                {/* Email for auto delivery */}
+                <div className="space-y-1">
+                  <label className="text-[11px] text-slate-400 font-semibold block">
+                    {isEn
+                      ? 'Delivery E-mail (Optional — also shown on screen):'
+                      : 'VIP Kodunun Gönderileceği E-posta (Önerilen):'}
+                  </label>
+                  <input
+                    type="email"
+                    value={googleEmail}
+                    onChange={(e) => setGoogleEmail(e.target.value)}
+                    placeholder={isEn ? 'name@gmail.com' : 'adiniz@gmail.com'}
+                    className="w-full bg-[#0a0d14] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
+                  />
+                </div>
+
+                {/* Method Selection */}
+                <div className="space-y-2.5">
+                  <div className="text-xs text-slate-300 font-semibold">
+                    {isEn ? 'Choose your payment method to continue:' : 'Ödeme yönteminizi seçerek devam edebilirsiniz:'}
+                  </div>
+
+                  {/* Primary Card: Shopier Direct Card */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutMethod('shopier');
+                      setCheckoutError('');
+                    }}
+                    className={`w-full text-left p-3.5 rounded-xl border transition flex items-center justify-between gap-3 cursor-pointer ${
+                      checkoutMethod === 'shopier'
+                        ? 'bg-blue-600/10 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.2)]'
+                        : 'bg-[#0a0d14] border-white/10 hover:border-white/25'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="px-2.5 py-1.5 rounded-lg bg-white/10 text-white font-black text-sm tracking-tight">
+                        shopier
+                      </div>
+                      <div className="border-l border-white/10 pl-3 space-y-0.5">
+                        <div className="text-xs font-extrabold text-white">
+                          {isEn ? 'Credit & Debit Card' : 'Kredi ve Banka Kartı'}
+                        </div>
+                        <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                          <Building2 className="w-3 h-3 text-blue-400" />
+                          <span>{isEn ? 'All Banks' : 'Tüm Bankalar'}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                          <Globe className="w-3 h-3 text-cyan-400" />
+                          <span>{isEn ? 'Global & Local Cards' : 'Yurtiçi & Yurtdışı kartlar'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 ${
+                        checkoutMethod === 'shopier'
+                          ? 'bg-blue-500 text-white'
+                          : 'border border-white/20 text-transparent'
+                      }`}
+                    >
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    </div>
+                  </button>
+
+                  {/* Other Methods Row */}
+                  <div className="space-y-1.5 pt-1">
+                    <div className="text-[11px] text-slate-400 font-medium">
+                      {isEn ? 'Other payment methods' : 'Diğer ödeme yöntemleri'}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCheckoutMethod('paytr_card');
+                          setCheckoutError('');
+                        }}
+                        className={`px-2 py-2.5 rounded-xl border text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
+                          checkoutMethod === 'paytr_card'
+                            ? 'bg-blue-600/15 border-blue-500 text-white'
+                            : 'bg-[#0a0d14] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <span className="text-sky-400 font-black">PAYTR</span>
+                        <span>{isEn ? 'Card' : 'Kart'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCheckoutMethod('paytr_eft');
+                          setCheckoutError('');
+                        }}
+                        className={`px-2 py-2.5 rounded-xl border text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
+                          checkoutMethod === 'paytr_eft'
+                            ? 'bg-blue-600/15 border-blue-500 text-white'
+                            : 'bg-[#0a0d14] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <span className="text-sky-400 font-black">PAYTR</span>
+                        <span>{isEn ? 'Wire' : 'Havale'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCheckoutMethod('itemsatis');
+                          setCheckoutError('');
+                        }}
+                        className={`px-2 py-2.5 rounded-xl border text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
+                          checkoutMethod === 'itemsatis'
+                            ? 'bg-blue-600/15 border-blue-500 text-white'
+                            : 'bg-[#0a0d14] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <span className="text-emerald-400 font-black">İtemSatış</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {checkoutError && (
+                  <div className="p-2.5 rounded-xl bg-red-500/15 border border-red-500/35 text-red-300 text-[11px] font-semibold">
+                    {checkoutError}
+                  </div>
+                )}
+
+                {/* Primary Blue Action Button */}
+                <button
+                  type="button"
+                  disabled={checkoutBusy}
+                  onClick={handleCompleteCheckout}
+                  className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-sm shadow-[0_10px_25px_rgba(37,99,235,0.4)] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                  <span>
+                    {checkoutBusy
+                      ? isEn ? 'CONNECTING...' : 'BAĞLANIYOR...'
+                      : isEn
+                      ? `COMPLETE PAYMENT (${checkoutPlan.price})`
+                      : `ÖDEMEYİ TAMAMLA (${checkoutPlan.price})`}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

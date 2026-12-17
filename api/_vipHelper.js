@@ -104,3 +104,137 @@ export async function sendVipLicenseEmail({ customerEmail, key, tierLabel }) {
     return false;
   }
 }
+
+const memVipVault = globalThis.__wingmanVipVault || (globalThis.__wingmanVipVault = new Map());
+
+export async function redisGetJson(storageKey, fallbackMap = memVipVault) {
+  const { url, token } = getRedisConfig();
+  if (url && token) {
+    try {
+      const resp = await fetch(`${url}/get/${encodeURIComponent(storageKey)}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json?.result) {
+          return typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+        }
+        return null;
+      }
+    } catch (_) {}
+  }
+  return fallbackMap?.get ? fallbackMap.get(storageKey) || null : null;
+}
+
+export async function redisSetJson(storageKey, value, fallbackMap = memVipVault, ttlSeconds = 0) {
+  if (fallbackMap?.set) fallbackMap.set(storageKey, value);
+  const { url, token } = getRedisConfig();
+  if (url && token) {
+    try {
+      const suffix = ttlSeconds > 0 ? `?EX=${Math.floor(ttlSeconds)}` : '';
+      await fetch(`${url}/set/${encodeURIComponent(storageKey)}${suffix}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(value)
+      });
+    } catch (_) {}
+  }
+}
+
+export async function recordPaidVipOrder({
+  orderId = '',
+  paymentId = '',
+  planId = 'monthly',
+  tierLabel = 'Aylık VIP (30 Gün)',
+  days = 30,
+  key = '',
+  email = '',
+  hwid = '',
+  ip = '',
+  priceText = '',
+  source = 'shopier'
+}) {
+  const cleanKey = String(key || '').trim().toUpperCase();
+  if (!cleanKey) return null;
+  const cleanEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim().toLowerCase())
+    ? String(email).trim().toLowerCase()
+    : '';
+  const cleanHwid = String(hwid || '').trim().slice(0, 64);
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const expiresAt = now + (Number(days) || 30) * 24 * 60 * 60 * 1000;
+
+  // 1) Pre-bind license record (same key format as api/license.js)
+  const licKey = `bozkurt:lic:${cleanKey}`;
+  const existingLic = await redisGetJson(licKey);
+  if (!existingLic) {
+    const devices = cleanHwid
+      ? [{ hwid: cleanHwid, deviceType: 'desktop', ip: ip || '', googleEmail: cleanEmail, linkedAt: nowIso }]
+      : [];
+    await redisSetJson(licKey, {
+      key: cleanKey,
+      primaryHwid: cleanHwid || '',
+      primaryIp: ip || '',
+      primaryGoogleEmail: cleanEmail,
+      devices,
+      orderId,
+      autoBound: true,
+      updatedAt: nowIso
+    });
+  }
+
+  // 2) Append to Order History (by email & by HWID) for Tracker.gg-style auto-sync & Siparişlerim
+  const orderEntry = {
+    orderId: orderId || `ORD-${now}`,
+    paymentId: paymentId || '',
+    planId: String(planId || 'monthly').toLowerCase(),
+    tierLabel,
+    days: Number(days) || 30,
+    key: cleanKey,
+    email: cleanEmail,
+    hwid: cleanHwid,
+    priceText: priceText || '',
+    source,
+    createdAt: now,
+    expiresAt
+  };
+
+  const targets = [];
+  if (cleanEmail) targets.push(`wingman:orders:email:${cleanEmail}`);
+  if (cleanHwid) targets.push(`wingman:orders:hwid:${cleanHwid}`);
+
+  for (const listKey of targets) {
+    const prev = await redisGetJson(listKey);
+    const list = Array.isArray(prev) ? prev : [];
+    const filtered = list.filter((item) => item?.key !== cleanKey);
+    const next = [orderEntry, ...filtered].slice(0, 25);
+    await redisSetJson(listKey, next);
+  }
+
+  return orderEntry;
+}
+
+export async function getVipOrdersForUser({ email = '', hwid = '' }) {
+  const cleanEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim().toLowerCase())
+    ? String(email).trim().toLowerCase()
+    : '';
+  const cleanHwid = String(hwid || '').trim().slice(0, 64);
+
+  const byKey = new Map();
+  const keysToRead = [];
+  if (cleanEmail) keysToRead.push(`wingman:orders:email:${cleanEmail}`);
+  if (cleanHwid) keysToRead.push(`wingman:orders:hwid:${cleanHwid}`);
+
+  for (const storageKey of keysToRead) {
+    const list = await redisGetJson(storageKey);
+    if (Array.isArray(list)) {
+      for (const item of list) {
+        if (item?.key && !byKey.has(item.key)) {
+          byKey.set(item.key, item);
+        }
+      }
+    }
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+}

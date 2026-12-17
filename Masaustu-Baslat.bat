@@ -8,6 +8,12 @@ echo    WINGMAN.GG (Masaustu Uygulamasi Baslatiliyor...)
 echo ======================================================
 echo.
 
+if exist "%~dp0release\win-unpacked\WINGMAN.GG.exe" (
+  echo En guncel WINGMAN.GG masaustu uygulamasi aciliyor...
+  start "" "%~dp0release\win-unpacked\WINGMAN.GG.exe"
+  exit /b 0
+)
+
 if exist "%~dp0release\WINGMAN.GG 1.0.0.exe" (
   echo Hazir WINGMAN.GG masaustu uygulamasi aciliyor...
   start "" "%~dp0release\WINGMAN.GG 1.0.0.exe"

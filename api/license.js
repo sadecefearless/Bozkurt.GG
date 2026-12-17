@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { getRedisConfig } from './_vipHelper.js';
+import { getRedisConfig, getVipOrdersForUser } from './_vipHelper.js';
 
 // Vercel Serverless Function: Real BOZKURT.GG License Verification, Generation & PC+Mobile Pairing Server
 // Supports:
@@ -138,6 +138,81 @@ export default async function handler(req, res) {
     const part2 = randChars(4);
     const sig4 = sign(`BZK-${part1}-${part2}`).slice(0, 4);
     return res.status(200).json({ ok: true, key: `BZK-${part1}-${part2}-${sig4}`, tier: cleanTier, days: expDays });
+  }
+
+  // Tracker.gg / Hesap.com.tr Auto-Sync & Order Vault Recovery (by Google Email and/or HWID)
+  if (action === 'sync') {
+    const cleanHwid = String(hwid || '').trim().slice(0, 64);
+    const cleanEmail = normalizeEmail(googleEmail);
+    const cleanDeviceType = normalizeDeviceType(deviceType);
+    const clientIp = getClientIp(req);
+    const orders = await getVipOrdersForUser({ email: cleanEmail, hwid: cleanHwid });
+
+    if (!orders.length) {
+      return res.status(200).json({ ok: true, found: false, orders: [], activeLicense: null });
+    }
+
+    const now = Date.now();
+    const activeOrder = orders.find((o) => Number(o.expiresAt || 0) > now) || orders[0];
+    let activeLicense = null;
+
+    if (activeOrder && activeOrder.key && Number(activeOrder.expiresAt || 0) > now) {
+      const rec = await getKeyRecord(activeOrder.key);
+      const maxDevices = Math.max(1, parseInt(process.env.MAX_LICENSE_DEVICES || '2', 10) || 2);
+      const isDuo = activeOrder.key.startsWith('BZK-D');
+      const cap = isDuo ? 2 : maxDevices;
+
+      let canAutoBind = true;
+      if (rec) {
+        const alreadyHasDevice = (rec.devices || []).some((d) => d.hwid === cleanHwid);
+        const sameGoogle = cleanEmail && rec.primaryGoogleEmail && cleanEmail === rec.primaryGoogleEmail;
+        const differentGoogle = !isDuo && cleanEmail && rec.primaryGoogleEmail && cleanEmail !== rec.primaryGoogleEmail;
+        if (differentGoogle) {
+          canAutoBind = false;
+        } else if (!alreadyHasDevice) {
+          if ((rec.devices || []).length >= cap) {
+            canAutoBind = false;
+          } else if (cleanHwid && (sameGoogle || !rec.primaryHwid || rec.primaryHwid === cleanHwid)) {
+            if (!rec.primaryHwid) rec.primaryHwid = cleanHwid;
+            if (!rec.primaryGoogleEmail && cleanEmail) rec.primaryGoogleEmail = cleanEmail;
+            if (!rec.primaryIp && clientIp) rec.primaryIp = clientIp;
+            rec.devices = rec.devices || [];
+            rec.devices.push({
+              hwid: cleanHwid,
+              deviceType: cleanDeviceType,
+              ip: clientIp,
+              googleEmail: cleanEmail || rec.primaryGoogleEmail || '',
+              linkedAt: new Date().toISOString()
+            });
+            rec.updatedAt = new Date().toISOString();
+            await saveKeyRecord(activeOrder.key, rec);
+          }
+        }
+      }
+
+      if (canAutoBind) {
+        activeLicense = {
+          valid: true,
+          isPro: true,
+          tier: activeOrder.tierLabel || 'VIP',
+          days: activeOrder.days || 30,
+          expiresAt: Number(activeOrder.expiresAt),
+          key: activeOrder.key,
+          verifiedOnline: true,
+          autoSynced: true,
+          googleEmail: cleanEmail || activeOrder.email || '',
+          pairedVia: cleanEmail ? 'Otomatik Hesap Senkronizasyonu' : 'Otomatik Cihaz Senkronizasyonu',
+          message: `WINGMAN.GG ${activeOrder.tierLabel} üyeliğiniz otomatik algılandı ve aktif edildi!`
+        };
+      }
+    }
+
+    return res.status(200).json({
+      ok: true,
+      found: true,
+      orders,
+      activeLicense
+    });
   }
 
   // Public License Key Verification

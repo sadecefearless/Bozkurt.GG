@@ -39,6 +39,7 @@
     { "source": "/api/stock-pool", "destination": "/api/order-webhook?provider=stock-pool" },
     { "source": "/api/paytr-token", "destination": "/api/order-webhook?provider=paytr-token" },
     { "source": "/api/paytr-callback", "destination": "/api/order-webhook?provider=paytr-callback" },
+    { "source": "/api/shopier-checkout", "destination": "/api/order-webhook?provider=shopier-checkout" },
     { "source": "/api/shopier-callback", "destination": "/api/order-webhook?provider=shopier-callback" },
     { "source": "/((?!api/|assets/|.*\\..*).*)", "destination": "/index.html" }
   ]

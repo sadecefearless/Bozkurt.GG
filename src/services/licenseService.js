@@ -552,6 +552,48 @@ export async function validateLicenseOnline(rawKey, googleEmail = '') {
   return localRes;
 }
 
+// Tracker.gg / Hesap.com.tr Auto-Sync: recover paid VIP orders & bind automatically by Google email / HWID
+export async function syncVipOrdersOnline(googleEmail = '') {
+  const hwid = getOrCreateHWID();
+  const deviceType = detectDeviceType();
+  const cleanEmail = String(googleEmail || getSavedGoogleEmail() || '').trim().toLowerCase();
+  if (cleanEmail) saveGoogleEmail(cleanEmail);
+
+  try {
+    const backendBase = APP_CONFIG.BACKEND_URL;
+    const response = await fetch(`${backendBase}/api/license`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'sync',
+        hwid,
+        deviceType,
+        googleEmail: cleanEmail
+      })
+    });
+    if (!response.ok) return { ok: false, found: false, orders: [], activeLicense: null };
+    const data = await response.json();
+    if (data?.activeLicense?.valid) {
+      saveLicense({
+        ...data.activeLicense,
+        expires: data.activeLicense.expiresAt
+          ? new Date(data.activeLicense.expiresAt).toLocaleDateString('tr-TR')
+          : 'Sınırsız',
+        type: 'PAID_ORDER_SYNC',
+        hwid
+      });
+    }
+    return {
+      ok: Boolean(data?.ok),
+      found: Boolean(data?.found),
+      orders: Array.isArray(data?.orders) ? data.orders : [],
+      activeLicense: data?.activeLicense || null
+    };
+  } catch {
+    return { ok: false, found: false, orders: [], activeLicense: null };
+  }
+}
+
 // =========================================================================
 // REFER-A-FRIEND (+7 DAYS FREE VIP REWARD SYSTEM)
 // =========================================================================

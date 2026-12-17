@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { getRedisConfig, resolveVipPlan, generateBzkKey, sendVipLicenseEmail } from './_vipHelper.js';
+import { getRedisConfig, resolveVipPlan, generateBzkKey, sendVipLicenseEmail, recordPaidVipOrder } from './_vipHelper.js';
 
 // Vercel Serverless Function: Unified Payment & VIP Delivery Handler
 // Supports via rewrite / ?provider=...:
@@ -9,13 +9,111 @@ import { getRedisConfig, resolveVipPlan, generateBzkKey, sendVipLicenseEmail } f
 //   - /api/paytr-callback    : PayTR payment callback (provider=paytr-callback)
 
 const PLAN_PRICES_KURUS = {
-  monthly: { amount: 7000, label: 'WINGMAN.GG Aylık VIP (30 Gün)' },
-  duo: { amount: 11000, label: 'WINGMAN.GG Duo / 2 Arkadaş VIP (30 Gün)' },
-  quarterly: { amount: 17000, label: 'WINGMAN.GG 3 Aylık Sezonluk VIP (90 Gün)' },
-  semiannual: { amount: 21000, label: 'WINGMAN.GG 6 Aylık VIP (180 Gün)' },
-  annual: { amount: 29000, label: 'WINGMAN.GG Yıllık Pro (365 Gün)' },
-  lifetime: { amount: 49000, label: 'WINGMAN.GG VIP Sınırsız' }
+  monthly: { amount: 7000, tryStr: '70.00', usdStr: '4.99', label: 'WINGMAN.GG Aylik VIP (30 Gun)', labelEn: 'WINGMAN.GG Monthly VIP (30 Days)' },
+  duo: { amount: 11000, tryStr: '110.00', usdStr: '7.99', label: 'WINGMAN.GG Duo 2 Arkadas VIP (30 Gun)', labelEn: 'WINGMAN.GG Duo 2 Friends VIP (30 Days)' },
+  quarterly: { amount: 17000, tryStr: '170.00', usdStr: '11.99', label: 'WINGMAN.GG 3 Aylik Sezon VIP (90 Gun)', labelEn: 'WINGMAN.GG 3-Month Season VIP (90 Days)' },
+  semiannual: { amount: 21000, tryStr: '210.00', usdStr: '17.99', label: 'WINGMAN.GG 6 Aylik VIP (180 Gun)', labelEn: 'WINGMAN.GG 6-Month Pro VIP (180 Days)' },
+  annual: { amount: 29000, tryStr: '290.00', usdStr: '24.99', label: 'WINGMAN.GG Yillik Pro VIP (365 Gun)', labelEn: 'WINGMAN.GG Annual Pro VIP (365 Days)' },
+  lifetime: { amount: 49000, tryStr: '490.00', usdStr: '49.99', label: 'WINGMAN.GG Omur Boyu VIP', labelEn: 'WINGMAN.GG Lifetime King VIP' }
 };
+
+const memPendingOrders = globalThis.__wingmanPendingOrders || (globalThis.__wingmanPendingOrders = {});
+
+function escapeHtmlAttr(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+async function savePendingOrder(orderId, record) {
+  const storageKey = `wingman:order:${orderId}`;
+  memPendingOrders[storageKey] = record;
+  const { url, token } = getRedisConfig();
+  if (url && token) {
+    try {
+      await fetch(`${url}/set/${encodeURIComponent(storageKey)}?EX=86400`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(record)
+      });
+    } catch (_) {}
+  }
+}
+
+async function getPendingOrder(orderId) {
+  const storageKey = `wingman:order:${orderId}`;
+  const { url, token } = getRedisConfig();
+  if (url && token) {
+    try {
+      const resp = await fetch(`${url}/get/${encodeURIComponent(storageKey)}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json?.result) {
+          return typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+        }
+      }
+    } catch (_) {}
+  }
+  return memPendingOrders[storageKey] || null;
+}
+
+const memShopierStoreCache = globalThis.__wingmanShopierStoreCache || (globalThis.__wingmanShopierStoreCache = { ts: 0, links: [] });
+
+async function resolveShopierStoreProductUrl(storeBaseUrl, planKey, priceTry) {
+  const now = Date.now();
+  let links = memShopierStoreCache.links;
+  if (!links.length || now - memShopierStoreCache.ts > 10 * 60 * 1000) {
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 3500);
+      const resp = await fetch(storeBaseUrl, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WINGMAN.GG/1.0)' }
+      });
+      clearTimeout(t);
+      if (resp.ok) {
+        const html = await resp.text();
+        const found = [];
+        // Extract product hrefs & nearby text from Shopier store HTML
+        const anchorRegex = /<a[^>]+href=["'](https?:\/\/(?:www\.)?shopier\.com\/[^"']+|\/[0-9]{5,}[^"']*|\/ShowProductNew\/products\.php\?id=[0-9]+[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+        let m;
+        while ((m = anchorRegex.exec(html)) !== null) {
+          const href = m[1].startsWith('http') ? m[1] : `https://www.shopier.com${m[1]}`;
+          const text = m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          if (href !== storeBaseUrl && !found.some((x) => x.href === href)) {
+            found.push({ href, text });
+          }
+        }
+        if (found.length > 0) {
+          memShopierStoreCache.links = found;
+          memShopierStoreCache.ts = now;
+          links = found;
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!links.length) return '';
+  const priceInt = String(Math.round(parseFloat(priceTry || '0')));
+  const kwMap = {
+    monthly: ['aylık', 'aylik', 'monthly'],
+    duo: ['duo', 'arkadaş', 'arkadas'],
+    quarterly: ['3 aylık', '3 aylik', 'sezon', 'quarterly'],
+    semiannual: ['6 aylık', '6 aylik', 'yarı yıl', 'semiannual'],
+    annual: ['yıllık', 'yillik', 'annual'],
+    lifetime: ['sınırsız', 'sinirsiz', 'ömür', 'omur', 'lifetime']
+  };
+  const kws = kwMap[planKey] || [];
+  const matched =
+    links.find((item) => kws.some((k) => item.text.toLowerCase().includes(k))) ||
+    links.find((item) => new RegExp(`\\b${priceInt}\\b`).test(item.text));
+  return matched ? matched.href : '';
+}
 
 function parseBody(req) {
   if (typeof req.body === 'string') {
@@ -147,9 +245,19 @@ async function handlePaytrCallback(req, res) {
     else if (amountNum >= 14500) planHint = 'QUARTERLY';
     else if (amountNum >= 9500) planHint = 'DUO';
 
-    const { tierChar, tierLabel } = resolveVipPlan(planHint);
+    const { tierChar, tierLabel, days } = resolveVipPlan(planHint);
     const key = generateBzkKey(tierChar);
     const customerEmail = String(body.email || '').trim().toLowerCase();
+    await recordPaidVipOrder({
+      orderId: merchantOid,
+      planId: planHint.toLowerCase(),
+      tierLabel,
+      days,
+      key,
+      email: customerEmail,
+      priceText: `${(amountNum / 100).toFixed(2)} TL`,
+      source: 'paytr'
+    });
     if (customerEmail) await sendVipLicenseEmail({ customerEmail, key, tierLabel });
   }
 
@@ -157,11 +265,322 @@ async function handlePaytrCallback(req, res) {
   return res.status(200).send('OK');
 }
 
+function renderShopierResultHtml({ ok, title, subtitle, key, tierLabel, appOrigin }) {
+  const safeKey = escapeHtmlAttr(key || '');
+  const returnUrl = key
+    ? `${appOrigin}/?view=premium&key=${encodeURIComponent(key)}`
+    : `${appOrigin}/?view=premium`;
+  return `<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtmlAttr(title)} • WINGMAN.GG</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        padding: 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: radial-gradient(circle at 30% 10%, rgba(234, 179, 8, 0.14), transparent 50%), #07090e;
+        color: #f8fafc;
+      }
+      .card {
+        width: 100%; max-width: 520px; border-radius: 24px; padding: 28px;
+        background: rgba(13, 18, 28, 0.96); border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6); text-align: center;
+      }
+      .badge {
+        display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800;
+        background: ${ok ? 'rgba(16, 185, 129, 0.16)' : 'rgba(239, 68, 68, 0.16)'};
+        color: ${ok ? '#34d399' : '#f87171'};
+        border: 1px solid ${ok ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'};
+      }
+      h1 { margin: 14px 0 8px; font-size: 24px; }
+      p { margin: 0 0 18px; color: #94a3b8; font-size: 14px; line-height: 1.5; }
+      .keybox {
+        padding: 16px; border-radius: 16px; margin-bottom: 18px;
+        background: rgba(234, 179, 8, 0.08); border: 1px dashed rgba(234, 179, 8, 0.5);
+        font-family: Consolas, monospace; font-size: 18px; font-weight: 800; color: #facc15;
+        word-break: break-all;
+      }
+      .actions { display: flex; flex-direction: column; gap: 10px; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        padding: 13px 18px; border-radius: 14px; font-size: 14px; font-weight: 800;
+        cursor: pointer; text-decoration: none; border: none;
+      }
+      .btn-gold { background: linear-gradient(90deg, #eab308, #d97706); color: #000; }
+      .btn-sub { background: rgba(255, 255, 255, 0.08); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.12); }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="badge">${ok ? '✅ Ödeme Onaylandı • Otomatik Tanımlandı' : '❌ İşlem Tamamlanmadı'}</div>
+      <h1>${escapeHtmlAttr(title)}</h1>
+      <p>${escapeHtmlAttr(subtitle)}${tierLabel ? ` (${escapeHtmlAttr(tierLabel)})` : ''}</p>
+      ${safeKey ? `<div class="keybox" id="vipKey">${safeKey}</div>` : ''}
+      ${safeKey ? `<p style="font-size:12px;color:#34d399;margin-top:-8px;">🛡️ Bu sayfayı kapatsan bile VIP üyeliğin cihazına / e-postana otomatik bağlandı.</p>` : ''}
+      <div class="actions">
+        ${safeKey ? `<button class="btn btn-sub" onclick="navigator.clipboard.writeText(document.getElementById('vipKey').innerText); this.innerText='✅ Kopyalandı!'">📋 Lisans Kodunu Kopyala</button>` : ''}
+        <a class="btn btn-gold" href="${escapeHtmlAttr(returnUrl)}">${safeKey ? '⚡ WINGMAN.GG\'ye Dön ve VIP Aktif Et' : '← Paketlere Geri Dön'}</a>
+      </div>
+    </div>
+  </body>
+</html>`;
+}
+
+async function handleShopierCheckout(req, res) {
+  const planKey = String(req.query?.plan || req.body?.plan || 'monthly').toLowerCase();
+  const lang = String(req.query?.lang || req.body?.lang || 'tr').toLowerCase() === 'en' ? 'en' : 'tr';
+  const buyerEmailRaw = String(req.query?.email || req.body?.email || '').trim().toLowerCase();
+  const buyerEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmailRaw) ? buyerEmailRaw : 'vip-musteri@wingman.gg';
+  const clientHwid = String(req.query?.hwid || req.body?.hwid || '').trim().slice(0, 64);
+  const clientIp = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || '').split(',')[0].trim();
+  const planCfg = PLAN_PRICES_KURUS[planKey] || PLAN_PRICES_KURUS.monthly;
+
+  const shopierApiKey = (process.env.SHOPIER_API_KEY || '').trim();
+  const shopierApiSecret = (process.env.SHOPIER_API_SECRET || '').trim();
+
+  // Direct Card Payment Step via Shopier Payment API (api_pay4.php)
+  if (shopierApiKey && shopierApiSecret) {
+    const orderId = `WGM${Date.now()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const randomNr = String(Math.floor(100000 + Math.random() * 900000));
+    const isUsd = lang === 'en';
+    const totalOrderValue = isUsd ? planCfg.usdStr : planCfg.tryStr;
+    const currency = isUsd ? '1' : '0'; // 0: TRY, 1: USD
+    const currentLanguage = isUsd ? '1' : '0'; // 0: TR, 1: EN
+    const host = req.headers.host || 'wingman-gg.vercel.app';
+    const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+    const callbackUrl = `${proto}://${host}/api/shopier-callback`;
+
+    const signData = `${randomNr}${orderId}${totalOrderValue}${currency}`;
+    const signature = crypto
+      .createHmac('sha256', shopierApiSecret)
+      .update(signData)
+      .digest('base64');
+
+    await savePendingOrder(orderId, {
+      planId: planKey,
+      lang,
+      email: buyerEmailRaw || '',
+      hwid: clientHwid,
+      ip: clientIp,
+      totalOrderValue,
+      currency,
+      randomNr,
+      createdAt: Date.now()
+    });
+
+    const fields = {
+      API_key: shopierApiKey,
+      website_index: (process.env.SHOPIER_WEBSITE_INDEX || '1').trim(),
+      platform_order_id: orderId,
+      product_name: isUsd ? planCfg.labelEn : planCfg.label,
+      product_type: '1', // 1 = Digital / Downloadable product
+      buyer_name: 'WINGMAN',
+      buyer_surname: 'Oyuncu',
+      buyer_email: buyerEmail,
+      buyer_account_age: '30',
+      buyer_id_nr: '1',
+      buyer_phone: '5000000000',
+      billing_address: 'Dijital Teslimat',
+      billing_city: 'Istanbul',
+      billing_country: isUsd ? 'United States' : 'Turkey',
+      billing_postcode: '34000',
+      shipping_address: 'Dijital Teslimat',
+      shipping_city: 'Istanbul',
+      shipping_country: isUsd ? 'United States' : 'Turkey',
+      shipping_postcode: '34000',
+      total_order_value: totalOrderValue,
+      currency,
+      platform: '0',
+      is_in_frame: '0',
+      current_language: currentLanguage,
+      modul_version: '1.0.4',
+      random_nr: randomNr,
+      callback_url: callbackUrl,
+      signature
+    };
+
+    const inputsHtml = Object.entries(fields)
+      .map(([k, v]) => `<input type="hidden" name="${escapeHtmlAttr(k)}" value="${escapeHtmlAttr(String(v))}" />`)
+      .join('\n        ');
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send(`<!doctype html>
+<html lang="${lang}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shopier Güvenli Ödeme • WINGMAN.GG</title>
+    <style>
+      body {
+        margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        background: #07090e; color: #f8fafc;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      .box { text-align: center; padding: 28px; border-radius: 20px; background: #0d121c; border: 1px solid rgba(255,255,255,0.1); max-width: 380px; }
+      .spin { width: 32px; height: 32px; border: 3px solid rgba(234,179,8,0.2); border-top-color: #eab308; border-radius: 50%; animation: s 0.8s linear infinite; margin: 0 auto 14px; }
+      @keyframes s { to { transform: rotate(360deg); } }
+      button { margin-top: 14px; padding: 10px 18px; border-radius: 10px; border: none; background: #eab308; color: #000; font-weight: 800; cursor: pointer; }
+    </style>
+  </head>
+  <body onload="document.getElementById('shopier_pay').submit();">
+    <div class="box">
+      <div class="spin"></div>
+      <div style="font-weight:800;font-size:16px;">${lang === 'en' ? 'Redirecting to Shopier Checkout...' : 'Shopier Kart Ödeme Ekranına Yönlendiriliyorsunuz...'}</div>
+      <div style="font-size:12px;color:#94a3b8;margin-top:6px;">${escapeHtmlAttr(isUsd ? planCfg.labelEn : planCfg.label)} • ${escapeHtmlAttr(isUsd ? `$${totalOrderValue}` : `${totalOrderValue} TL`)}</div>
+      <form id="shopier_pay" method="POST" action="https://www.shopier.com/ShowProduct/api_pay4.php">
+        ${inputsHtml}
+        <noscript><button type="submit">${lang === 'en' ? 'Continue to Payment →' : 'Ödemeye Devam Et →'}</button></noscript>
+      </form>
+    </div>
+  </body>
+</html>`);
+  }
+
+  // Fallback 1: Explicit direct product URL in Vercel Environment Variables
+  const upperKey = planKey.toUpperCase();
+  const envDirectUrl = (
+    (lang === 'en' ? process.env[`SHOPIER_USD_URL_${upperKey}`] || process.env[`VITE_SHOPIER_USD_${upperKey}_URL`] : '') ||
+    process.env[`SHOPIER_URL_${upperKey}`] ||
+    process.env[`VITE_SHOPIER_${upperKey}_URL`] ||
+    ''
+  ).trim();
+  if (envDirectUrl) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.redirect(302, envDirectUrl);
+  }
+
+  // Fallback 2: Resolve matching direct product page from the public Shopier store before falling back to store home
+  const storeBase = (process.env.SHOPIER_STORE_URL || process.env.VITE_SHOPIER_URL || 'https://www.shopier.com/wingmangg').trim();
+  const matchedProductUrl = await resolveShopierStoreProductUrl(storeBase, planKey, planCfg.tryStr);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.redirect(302, matchedProductUrl || storeBase);
+}
+
 async function handleShopierCallback(req, res) {
   if (req.method !== 'POST') return res.status(405).send('Method not allowed');
 
   const shopierSecret = (process.env.SHOPIER_API_SECRET || '').trim();
   const body = parseBody(req);
+  const host = req.headers.host || 'wingman-gg.vercel.app';
+  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+  const appOrigin = `${proto}://${host}`;
+
+  // Mode A: Direct Shopier API Checkout Return (api_pay4.php callback_url)
+  if (body.platform_order_id && body.random_nr && body.signature && !body.res) {
+    const orderId = String(body.platform_order_id || '').trim();
+    const randomNr = String(body.random_nr || '').trim();
+    const status = String(body.status || '').toLowerCase();
+    const receivedSig = String(body.signature || '').trim();
+    const paymentId = String(body.payment_id || '').trim();
+    const pendingOrder = await getPendingOrder(orderId);
+
+    if (!shopierSecret) {
+      return res.status(503).send('SHOPIER_API_SECRET missing');
+    }
+
+    const candidates = [
+      pendingOrder ? `${randomNr}${orderId}${pendingOrder.totalOrderValue}${pendingOrder.currency}` : '',
+      `${randomNr}${orderId}`
+    ].filter(Boolean);
+
+    let sigOk = false;
+    try {
+      const recBuf = Buffer.from(receivedSig, 'base64');
+      for (const raw of candidates) {
+        const calcBuf = crypto.createHmac('sha256', shopierSecret).update(raw).digest();
+        if (recBuf.length === calcBuf.length && crypto.timingSafeEqual(recBuf, calcBuf)) {
+          sigOk = true;
+          break;
+        }
+      }
+    } catch (_) {
+      sigOk = false;
+    }
+
+    if (!sigOk) {
+      return res.status(403).send('Invalid Shopier signature');
+    }
+
+    if (status !== 'success') {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(200).send(
+        renderShopierResultHtml({
+          ok: false,
+          title: 'Ödeme İptal Edildi veya Başarısız',
+          subtitle: 'Kart işlemi tamamlanmadığı için VIP kodu oluşturulmadı.',
+          key: '',
+          tierLabel: '',
+          appOrigin
+        })
+      );
+    }
+
+    const planId = String(pendingOrder?.planId || 'monthly').toLowerCase();
+    const { tierChar, tierLabel, days } = resolveVipPlan(planId);
+    const tierCfg = STOCK_POOL_TIERS.find((t) => t.id === planId || t.tierChar === tierChar) || STOCK_POOL_TIERS[0];
+
+    let key = pendingOrder?.fulfilledKey || '';
+    if (!key) {
+      const { keys } = await ensureAndReplenishTier(tierCfg, 1, TARGET_POOL_SIZE, false);
+      key = keys.shift() || generateBzkKey(tierChar);
+      await savePoolKeys(tierCfg.id, keys);
+      const afterPool = await ensureAndReplenishTier(tierCfg, MIN_POOL_THRESHOLD, TARGET_POOL_SIZE, true);
+
+      const buyerEmail = String(pendingOrder?.email || body.email || '').trim().toLowerCase();
+      const buyerHwid = String(pendingOrder?.hwid || '').trim().slice(0, 64);
+      const buyerIp = String(pendingOrder?.ip || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+      const priceText = pendingOrder
+        ? `${pendingOrder.totalOrderValue} ${pendingOrder.currency === '1' ? 'USD' : 'TL'}`
+        : '';
+
+      await recordPaidVipOrder({
+        orderId,
+        paymentId,
+        planId,
+        tierLabel,
+        days,
+        key,
+        email: buyerEmail,
+        hwid: buyerHwid,
+        ip: buyerIp,
+        priceText,
+        source: 'shopier-direct'
+      });
+
+      if (pendingOrder) {
+        await savePendingOrder(orderId, { ...pendingOrder, fulfilledKey: key, paymentId });
+      }
+      const emailSent = buyerEmail ? await sendVipLicenseEmail({ customerEmail: buyerEmail, key, tierLabel }) : false;
+
+      const saleText = `🎉 YENİ SHOPİER DİREKT ÖDEME!\n• Paket: ${tierLabel}\n• Sipariş No: ${orderId}${paymentId ? ` (#${paymentId})` : ''}\n• Alıcı: ${buyerEmail || 'Site üzeri teslim'}\n• Teslim Edilen Kod: ${key}\n• Otomatik Mail: ${emailSent ? '✅ Gönderildi' : 'ℹ️ Ekranda gösterildi'}\n• Kalan Havuz Stoğu: ${afterPool.keys.length}`;
+      await sendLowStockAlert({
+        tierCfg,
+        countBefore: afterPool.keys.length,
+        countAfter: afterPool.keys.length,
+        added: 0,
+        customText: saleText,
+        customTitle: '🎉 Yeni Shopier Direkt VIP Satışı!'
+      });
+    }
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(
+      renderShopierResultHtml({
+        ok: true,
+        title: 'VIP Lisans Kodun Hazır!',
+        subtitle: 'Aşağıdaki kodu kopyalayıp WINGMAN.GG Premium sayfasında aktif edebilirsin.',
+        key,
+        tierLabel,
+        appOrigin
+      })
+    );
+  }
+
+  // Mode B: Shopier OSB Server-to-Server Notification (res + signature)
   const encodedRes = String(body.res || '').trim();
   const signature = String(body.signature || '').trim();
 
@@ -203,7 +622,7 @@ async function handleShopierCallback(req, res) {
       else planHint = 'LIFETIME';
     }
 
-    const { tierChar, tierLabel } = resolveVipPlan(planHint);
+    const { tierChar, tierLabel, days } = resolveVipPlan(planHint);
     const tierCfg = STOCK_POOL_TIERS.find((t) => t.tierChar === tierChar) || STOCK_POOL_TIERS[1];
 
     // Pull key from auto-replenishing Redis pool (alerts & refills at <25)
@@ -211,6 +630,17 @@ async function handleShopierCallback(req, res) {
     const key = keys.shift() || generateBzkKey(tierChar);
     await savePoolKeys(tierCfg.id, keys);
     const afterPool = await ensureAndReplenishTier(tierCfg, MIN_POOL_THRESHOLD, TARGET_POOL_SIZE, true);
+
+    await recordPaidVipOrder({
+      orderId: String(decodedJson?.orderid || decodedJson?.platform_order_id || `OSB-${Date.now()}`),
+      planId: tierCfg.id,
+      tierLabel,
+      days,
+      key,
+      email: customerEmail,
+      priceText: priceVal > 0 ? `${priceVal} TL` : '',
+      source: 'shopier-osb'
+    });
 
     const emailSent = await sendVipLicenseEmail({ customerEmail, key, tierLabel });
 
@@ -569,6 +999,7 @@ export default async function handler(req, res) {
   const provider = String(req.query?.provider || '').toLowerCase();
   if (provider === 'paytr-token') return handlePaytrToken(req, res);
   if (provider === 'paytr-callback') return handlePaytrCallback(req, res);
+  if (provider === 'shopier-checkout') return handleShopierCheckout(req, res);
   if (provider === 'shopier-callback') return handleShopierCallback(req, res);
   if (provider === 'stock-pool') return handleStockPool(req, res);
 

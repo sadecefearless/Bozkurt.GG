@@ -34,7 +34,8 @@ import {
   getFreeTierInfo,
   getInitialLicenseState,
   markTrialExpiredPrompted,
-  formatRemainingTrial
+  formatRemainingTrial,
+  syncVipOrdersOnline
 } from './services/licenseService';
 import { detectDefaultLanguage } from './services/i18n';
 
@@ -364,6 +365,16 @@ export default function App() {
     if (shouldPromptTrialExpired) {
       setTrialExpiredNotice(true);
       setIsUpgradeModalOpen(true);
+    }
+    // Tracker.gg-style silent account/device VIP sync (auto-unlocks paid orders even if checkout tab was closed)
+    if (!initLic?.isPro || initLic?.isTrial) {
+      syncVipOrdersOnline().then((res) => {
+        if (res?.activeLicense?.valid) {
+          setLicense(res.activeLicense);
+          setTrialExpiredNotice(false);
+          setIsUpgradeModalOpen(false);
+        }
+      });
     }
     getLiveValorantLobby().then(setLiveLobby);
   }, []);

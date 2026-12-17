@@ -57,7 +57,7 @@ export default function LicenseGate({ onActivate, onSkipToFree, isModal = false,
 
   const handleQuickPlan = (planId, planName, price, days) => {
     setSelectedPlanName(`${planName} (${price} • ${days})`);
-    const targetUrl = resolveCheckoutUrl(planId, lang);
+    const targetUrl = resolveCheckoutUrl(planId, lang, googleEmail, hwid);
     if (targetUrl) {
       window.open(targetUrl, '_blank', 'noopener,noreferrer');
     }
@@ -146,7 +146,7 @@ export default function LicenseGate({ onActivate, onSkipToFree, isModal = false,
         <div className="text-center space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-yellow-500/20 to-amber-500/20 border border-yellow-500/30 text-yellow-400 text-xs font-bold mb-1">
             <Crown className="w-3.5 h-3.5" />
-            <span>TRACKER VIP MEMBERSHIP</span>
+            <span>{isEn ? 'WINGMAN.GG VIP MEMBERSHIP' : 'WINGMAN.GG VIP ÜYELİK'}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-wide font-['Teko']">
             {isEn
