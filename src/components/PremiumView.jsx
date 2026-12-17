@@ -583,27 +583,29 @@ export default function PremiumView({ license, onActivatePro, onOpenKeyGen, lang
                   { feature: 'Valorant 100+ Matches & LoL Live Tracker', values: [true, true, true, true, true, true, true] },
                   { feature: '100% Ad-Free Experience (No Ads)', values: [false, true, true, true, true, true, true] },
                   { feature: 'Pro Lineup Vault & Crosshair Studio', values: [false, true, true, true, true, true, true] },
-                  { feature: 'AI Esports Coach & AI Match Analysis', values: [false, true, true, true, true, 'Unlimited', 'Unlimited'] },
+                  { feature: 'AI Esports Coach & AI Match Analysis', values: [false, true, true, true, true, true, true] },
                   { feature: 'Alt+B In-Game Overlay & Live Map Radar', values: [false, true, true, true, true, true, true] },
                   { feature: 'Personal Multi-Device Lock (2 Devices)', values: [false, true, true, true, true, true, true] },
                   { feature: 'Share With a Friend (2 Separate Accounts/IPs)', values: [false, false, '2 Friends ✓', false, false, false, false] },
                   { feature: 'Custom Profile Borders & VIP Gold Badge', values: [false, 'Basic VIP', 'Basic VIP', '✓ Frames', '✓ Frames', '👑 Crown', '👑 Crown'] },
                   { feature: 'Exclusive VIP Discord Role & Perks', values: [false, false, false, false, true, 'VIP+', 'VIP+'] },
                   { feature: 'Early Access to New Games (CS2, Apex, Fortnite)', values: [false, false, false, false, true, true, true] },
-                  { feature: 'Lifetime Updates & Direct Dev Support', values: [false, false, false, false, false, 'Priority', '👑 Forever'] }
+                  { feature: 'Priority Developer Support', values: [false, false, false, false, true, true, true] },
+                  { feature: 'Lifetime Access (Pay Once, No Renewal)', values: [false, false, false, false, false, false, true] }
                 ]
               : [
                   { feature: 'Valorant 100+ Maç & LoL Canlı İstatistik', values: [true, true, true, true, true, true, true] },
                   { feature: 'Tamamen Reklamsız Deneyim (No Ads)', values: [false, true, true, true, true, true, true] },
                   { feature: 'Pro Lineup Arşivi & Crosshair Stüdyosu', values: [false, true, true, true, true, true, true] },
-                  { feature: 'AI Sesli Espor Koçu & AI Maç Analizi', values: [false, true, true, true, true, 'Sınırsız', 'Sınırsız'] },
+                  { feature: 'AI Sesli Espor Koçu & AI Maç Analizi', values: [false, true, true, true, true, true, true] },
                   { feature: 'Alt+B Oyun İçi Overlay & Canlı Harita Radarı', values: [false, true, true, true, true, true, true] },
                   { feature: 'Kişisel Cihaz Koruma (Aynı Wi-Fi/Google 2 Cihaz)', values: [false, true, true, true, true, true, true] },
                   { feature: 'Arkadaşla Ortak Kullanım (2 Ayrı Hesap & Ayrı PC)', values: [false, false, '2 Arkadaş ✓', false, false, false, false] },
                   { feature: 'Özel Profil Çerçeveleri & VIP Altın Rozet', values: [false, 'Standart', 'Standart', '✓ Çerçeve', '✓ Çerçeve', '👑 Altın Taç', '👑 Altın Taç'] },
                   { feature: 'Özel VIP Discord Rolü & Topluluk Ayrıcalığı', values: [false, false, false, false, true, 'VIP+', 'VIP+'] },
                   { feature: 'Yeni Oyunlara (CS2, Apex, Fortnite) Erken Erişim', values: [false, false, false, false, true, true, true] },
-                  { feature: 'Ömür Boyu Güncelleme & Geliştirici Desteği', values: [false, false, false, false, false, 'Öncelikli', '👑 Ömür Boyu'] }
+                  { feature: 'Öncelikli Geliştirici Desteği', values: [false, false, false, false, true, true, true] },
+                  { feature: 'Ömür Boyu Erişim (Yenileme Gerektirmez)', values: [false, false, false, false, false, false, true] }
                 ];
 
             const renderCell = (val, highlight) => {
